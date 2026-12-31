@@ -1,0 +1,17 @@
+{
+  "name": "gear-cube-solver",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Camera-guided solver for the 3x3 Gear Cube",
+  "scripts": {
+    "build": "python3 build.py",
+    "start": "python3 -m http.server 8000 --bind 127.0.0.1",
+    "test": "node --test test/model.test.js",
+    "test:photo": "npm run -s build && node tools/photo-e2e.js",
+    "test:camera": "npm run -s build && node tools/camera-e2e.js",
+    "test:stress": "npm run -s build && node tools/stress.js"
+  },
+  "devDependencies": {
+    "playwright": "1.63.0"
+  }
+}

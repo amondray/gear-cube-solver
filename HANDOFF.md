@@ -19,10 +19,11 @@ Hosted copy (private to the owner): https://claude.ai/artifact/4wcyTjpyiPS2mKKDV
 | `build.py` | Writes `index.html` |
 | `index.html` | Build output, committed so it can be hosted as is |
 | `test/model.test.js` | Solver tests |
-| `test/fixtures/cube-photo.png` | Owner's cube photo, 270x360 |
+| `test/fixtures/cube-photo.png` | Owner's cube photo, 270x360. **Missing from the repo**, so `npm run test:photo` needs a path for now |
 | `tools/photo-e2e.js` | Reads a photo through the built page |
-| `tools/camera-e2e.js` | Plays a simulated solve as a fake camera |
-| `tools/stress.js` | Reader accuracy on simulated images |
+| `tools/camera-e2e.js` | Replaces the camera with a simulated cube, turned only as the page says. Runs once for each gear direction |
+| `tools/stress.js` | Reader accuracy on simulated images, through the page's own worker. Arguments: scrambles, backgrounds, seed |
+| `tools/page.js`, `tools/sim.js` | Shared by the tools: open the built page offline, draw simulated images |
 
 ## Key decisions
 - **Only visible sides turn.** The hidden down-back-left corner is the fixed reference, so solutions use only the top (U), right (R) and left (F) sides. Moves 0-2 are U, R, F clockwise; 3-5 are the same anticlockwise.
@@ -36,19 +37,28 @@ Hosted copy (private to the owner): https://claude.ai/artifact/4wcyTjpyiPS2mKKDV
 ## Status
 Working:
 - Shortest solution from every position (tested exhaustively)
-- Photo mode on the owner's real photo: 12 half turns from solved
+- Photo mode on the owner's real photo: 12 half turns from solved (measured before the repo existed; not repeatable until the fixture is added)
 - Live mode, on simulated video only: followed six turns to solved
+- Automatic gear direction switch, on simulated video only: an opposite-direction cube was learned and solved, in eight turns from six away
 
-Accuracy on 150 simulated scrambles, single look: 85% right, 12% no clear reading, 3% wrong. No false readings on 60 backgrounds.
+Accuracy on 150 simulated scrambles, single look (`npm run test:stress`):
+
+| Seed | Right | No clear reading | Wrong | False readings on 60 backgrounds |
+| --- | --- | --- | --- | --- |
+| 1 (default) | 80% | 13% | 7% | 0 |
+| 2 | 77% | 19% | 4% | 0 |
+
+Compare against seed 1. The original tools were lost and rewritten, with different simulated images; the originals gave 85%, 12% and 3%. The reader itself did not change. `build.py` was also rewritten and reproduces the original `index.html` exactly.
 
 ## Open issues and TODO
 1. Test live mode on a real phone and cube. Not done yet.
 2. Get real photos with half-twisted gears. The only real photo has every gear flat, so the twisted-gear geometry (`gearPt`, `GEAR_T`) is unconfirmed.
-3. Confirm the gear direction on the real cube, and that the automatic switch works. It has no test.
-4. Reduce wrong readings. The five in the stress run differed only in edge pieces or gears, possibly where a protruding gear hides something. Combining readings over several frames may help.
+3. Confirm the gear direction on the real cube. The automatic switch passes `npm run test:camera`, but only in simulation.
+4. Reduce wrong readings. Those in the seed 1 stress run differed only in edge pieces or gears, possibly where a protruding gear hides something. Combining readings over several frames may help.
 5. Support other colour schemes. `HEX` is fixed to the owner's cube.
 6. Add a way to correct a misread piece by hand. Photo mode only lets you move the outline.
-7. Create the GitHub repo and choose hosting.
+7. Choose hosting. The private GitHub repo is `amondray/gear-cube-solver`.
+8. Add the owner's photo as `test/fixtures/cube-photo.png`.
 
 ## Constraints
 - Camera access needs `https://` or `localhost`. Opening `index.html` from another device over plain `http://` will not work.
