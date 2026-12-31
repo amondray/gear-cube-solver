@@ -25,12 +25,16 @@ async function byHand(block){const{browser,page,errors}=await start(seed,block);
     await paint(8,col[8]);await paint(9,col[9]);await page.click('#solve3');await page.waitForSelector('#run:not([hidden])');
     const n={quick:await follow(page)};
     for(const k of['layers','cfop']){await page.click('#other3');const says=+(await page.textContent(`#w-${k} i`)).match(/\d+/)[0];await page.click('#w-'+k);n[k]=await follow(page);check(n[k]===says,`${k} took ${n[k]} turns, not ${says}`)}
-    await page.goBack();await page.waitForSelector('#pick:not([hidden])');
+    // Back goes one screen at a time, and the browser's own back button returns to the menu
+    const back=async id=>{await page.click('#goBack');await page.waitForSelector(`#${id}:not([hidden])`)};
+    await back('ways');await page.click('#recolour');await back('ways');await back('pick');check(!await page.isVisible('#goBack'),'the menu has a Back button');
+    await page.click('#go3');await page.goBack();await page.waitForSelector('#pick:not([hidden])');
     await page.click('#goGear');await page.waitForSelector('#gear:not([hidden]) #cam');
     // The Gear Cube reader too, from a simulated photo that is known to read
     const url=await page.evaluate(()=>{const M=buildModel(-1),r=Sim.rng(501),st={id:r()*M.T.length|0,g:r()*24|0};return Sim.still(540,720,r,M,st).canvas.toDataURL()});
     await page.setInputFiles('#photo',{name:'p.png',mimeType:'image/png',buffer:Buffer.from(url.split(',')[1],'base64')});
     await page.waitForFunction(()=>/^(Turn|I couldn)/.test(document.getElementById('title').textContent),null,{timeout:30000});check(/^Turn/.test(await title(page,'title')),'the Gear Cube photo was not read');
+    await page.click('#next');await back('gear');check(await page.isVisible('#cam'),'Back from the steps does not reach the Gear Cube start');await back('pick');
     check(!errors.length,errors.join('; '));return`By hand${block?`, workers ${block}`:''}: ${JSON.stringify(n)}`;
   }finally{await browser.close()}}
 async function byCamera(s,warm){const{browser,page,errors}=await start(s);
@@ -42,6 +46,7 @@ async function byCamera(s,warm){const{browser,page,errors}=await start(s);
         Sim.noise(x,480,640,r,10)},60);
       navigator.mediaDevices.getUserMedia=async()=>cv.captureStream(20)},{s,warm});
     await page.click('#go3');await page.click('#w-cfop');await page.click('#scan');await page.waitForSelector('#snap:not([hidden])');
+    await page.click('#goBack');await page.waitForSelector('#enter:not([hidden])');await page.click('#scan');await page.waitForSelector('#snap:not([hidden])');
     for(let k=0;k<6;k++){await page.waitForTimeout(500);await page.click('#snap');if(k===2){await page.click('#redo');await page.waitForTimeout(500);await page.click('#snap')}}
     await page.waitForSelector('#enter:not([hidden])');
     const wrong=await page.evaluate(()=>{const N=['yellow','orange','green','white','red','blue'];return coloursOf(sim3).filter((c,i)=>!document.querySelectorAll('#net button')[i].getAttribute('aria-label').endsWith(N[c])).length});

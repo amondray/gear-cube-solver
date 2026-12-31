@@ -5,7 +5,7 @@ A browser app that solves a 3x3 Gear Cube. The user points a phone camera at a c
 
 Hosted copy (private to the owner): https://claude.ai/artifact/4wcyTjpyiPS2mKKDVMW8ub
 
-The app opens on a menu with pictures of two cubes: the Gear Cube above, and the classic 3x3x3. The 3x3x3 offers three ways to solve it (quick, layer by layer, CFOP). The user paints or scans the six sides, then steps through the turns on a drawn cube. The hosted copy above predates the menu.
+The app opens on a menu with pictures of two cubes: the Gear Cube above, and the classic 3x3x3. The 3x3x3 offers three ways to solve it (quick, layer by layer, CFOP). The user paints or scans the six sides, then steps through the turns on a drawn cube. A Back button at the top of every other screen goes back one screen. The hosted copy above predates the menu.
 
 ## Stack and architecture
 - Plain HTML, CSS and JavaScript. No framework or runtime dependencies; Google Fonts (Rubik) is optional.

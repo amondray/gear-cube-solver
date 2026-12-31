@@ -17,7 +17,7 @@ const blank=()=>HOME.map(i=>i%9===4?sideOf(i):-1);
 let screen='',col=blank(),ink=3,way=null,found=null,loc=null,steps=[],i=0,anim=null,job=0,wk=null,stream=null,shots=[],W=1,H=1;
 const cv=$('cv3'),c=cv.getContext('2d'),vid=document.createElement('video'),eye=document.createElement('canvas').getContext('2d',{willReadFrequently:true});vid.muted=true;vid.playsInline=true;
 function go(s){if(stream&&s!=='scan'){stream.getTracks().forEach(t=>t.stop());stream=null}screen=s;for(const x of['ways','enter'])$(x).hidden=s!==x;$('run').hidden=s!=='walk'&&s!=='scan';
-  for(const x of['next3','back3','other3'])$(x).hidden=s!=='walk';for(const x of['snap','redo','scanStop'])$(x).hidden=s!=='scan';$('hint3').hidden=true;if(s==='ways')ways();if(s==='enter')paint()}
+  for(const x of['next3','back3','other3'])$(x).hidden=s!=='walk';for(const x of['snap','redo'])$(x).hidden=s!=='scan';$('hint3').hidden=true;if(s==='ways')ways();if(s==='enter')paint()}
 // ----- Ways -----
 // Pictures: each way part way through, with the pieces it has not reached yet in grey
 const sample=coloursOf(run3(HOME,alg("R U2 F' L D2 B R2 U' F")));
@@ -46,18 +46,17 @@ $('solve3').onclick=()=>{const r=readColours(col);if(r.err){ask(...WRONG[r.err](
   paint();if(isSolved3(r.loc)){ask('This cube is already solved','Scramble it, then enter the new colours.');return}
   loc=r.loc;busy(true);const mine=++job;
   // Solving runs in a worker where allowed, because the quick solve searches for a second or two
-  wk=wk||helper(['core','core3'],solveJob,q=>{if(q.job!==job)return;busy(false);if(!q.ways){ask('Something went wrong','Try solving it again.');return}found=q.ways;if(screen==='enter')walk()});
+  wk=wk||helper(['core','core3'],solveJob,q=>{if(q.job!==job)return;busy(false);if(!q.ways){ask('Something went wrong','Try solving it again.');return}found=q.ways;if(screen==='enter')walk();else if(screen==='ways')ways()});
   wk.postMessage({job:mine,loc})};
 $('mix').onclick=()=>{changed();col=coloursOf(mixed(25));ask('Here is a mixed-up example','Choose Solve it to see how it is done, or clear it and enter your own.');paint()};
 $('clear').onclick=()=>{changed();col=blank();ask();paint()};
-$('enterBack').onclick=()=>go('ways');
 // ----- Steps -----
 function walk(){let l=loc;steps=[];found[way].forEach((s,k)=>s.ms.forEach((m,j)=>{steps.push({m,s,k,j,col:coloursOf(l)});l=turn3(l,m)}));steps.push({col:coloursOf(l)});i=0;anim=null;go('walk');tell()}
 function tell(){const q=steps[i],n=steps.length-1,T=$('title3'),X=$('text3');$('bar3').firstElementChild.style.width=100*i/n+'%';$('back3').disabled=!i;$('next3').hidden=!q.s;
   if(!q.s){T.textContent='Solved!';X.textContent=`That took ${n} turns. If your cube doesn't match, go back to check a turn, or enter its colours again.`;$('hint3').hidden=true;return}
   const f=q.m/3|0,t=q.m%3;T.textContent=t===1?`Turn the ${SIDES[f]} half way round`:`Turn the ${SIDES[f]} ${t?'anticlockwise':'clockwise'}`;
   X.textContent=`${t===1?'Half a turn':'A quarter turn, as if looking straight at that side'}. It has the ${NAMES[f]} centre. Turn ${i+1} of ${n}.${q.j?'':' '+q.s.why}`;
-  $('hint3').hidden=false;$('hint3').textContent=i&&found[way].length>1?`Stage ${q.k+1} of ${found[way].length}: ${q.s.name}`:HOLD}
+  $('hint3').hidden=false;$('hint3').textContent=i&&found[way].length>1?`Stage ${q.k+1} of ${found[way].length}: ${q.s.name}`:'Yellow on top, green facing you'}
 $('next3').onclick=()=>{if(!steps[i].s)return;if(anim||calm){anim=null;i++;tell()}else anim={t:0}};
 $('back3').onclick=()=>{if(anim)anim=null;else if(i)i--;tell()};
 $('other3').onclick=()=>go('ways');
@@ -81,13 +80,12 @@ function sort54(rgb){const L=rgb.map(v=>lab(...v)),q=[],out=blank(),left=[8,8,8,
 $('snap').onclick=()=>{if(vid.readyState<2)return;shots.push(sample9());navigator.vibrate?.(30);if(shots.length<6)return scanText();
   const rgb=[];shots.forEach((s,k)=>s.forEach((v,j)=>rgb[ORDER[k][0]*9+j]=v));changed();col=sort54(rgb);ask('Check the colours',HOLD+' Fix any sticker that looks wrong: pick its colour, then tap it.');go('enter')};
 $('redo').onclick=()=>{shots.pop();scanText()};
-$('scanStop').onclick=()=>go('enter');
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&screen==='scan')go('enter')});
 // ----- Drawing -----
 function size(){const r=$('stage3').getBoundingClientRect(),d=Math.min(2,devicePixelRatio||1);W=Math.max(1,r.width);H=Math.max(1,r.height);cv.width=W*d;cv.height=H*d;c.setTransform(d,0,0,d,0,0)}
 new ResizeObserver(size).observe($('stage3'));new ResizeObserver(()=>{if(screen==='ways')ways()}).observe($('ways'));
 const ease=t=>t<.5?2*t*t:1-2*(1-t)**2;
-return{sample,show(on){go(on?'ways':'')},
+return{sample,back(){const to={enter:'ways',walk:'ways',scan:'enter'}[screen];if(to)go(to);return!!to},show(on){go(on?'ways':'')},
   frame(now,dt){if(screen==='walk'){const s=Math.min(W*.29,H*.245),P=projector([W/2,H*.53,s,.6,.55,0,.14]);c.fillStyle='#bfdedd';c.fillRect(0,0,W,H);c.fillStyle='#c9a3dc';c.beginPath();c.moveTo(0,H*.66);c.lineTo(W,H*.52);c.lineTo(W,H);c.lineTo(0,H);c.fill();
       if(anim){anim.t+=dt/(steps[i].m%3===1?650:450);if(anim.t>=1){anim=null;i++;tell()}}
       const q=steps[i];draw3(c,P,q.col,anim?{move:q.m,t:ease(anim.t)}:{});if(!anim&&q.s)arrow3(c,P,q.m,s,calm?0:now)}
