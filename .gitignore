@@ -1,0 +1,46 @@
+# index.html is build output but is committed on purpose, so it can be hosted as is.
+
+# Dependencies
+node_modules/
+npm-debug.log*
+
+# Python (build.py)
+__pycache__/
+*.pyc
+.venv/
+
+# Playwright and test output
+test-results/
+playwright-report/
+blob-report/
+coverage/
+tmp/
+*.log
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Camera originals and simulated video. Small test images belong in test/fixtures/.
+*.heic
+*.dng
+*.mov
+*.mp4
+*.webm
+*.y4m
+*.mjpeg
+
+# OS and editors
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*~
+.idea/
+.vscode/
+
+# Local Claude Code settings
+.claude/settings.local.json

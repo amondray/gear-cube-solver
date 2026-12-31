@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gear Cube solver</title>
+<meta name="claude:search" content="A camera solver for the 3x3 Gear Cube, the Rubik's-style puzzle with cog edges. Point a phone camera or a photo at three sides of the cube and an arrow is drawn over it showing which side to turn, until it is solved. Mint and blue, with an animated gear cube. Also known as a gear shift cube solver or caution cube solver.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700&display=swap">
+<style>
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;height:100vh;height:100dvh;display:flex;flex-direction:column;background:#1238b8;color:#fff;color-scheme:dark;font:16px/1.45 Rubik,system-ui,sans-serif;overflow:hidden}
+#stage{flex:1;min-height:0;position:relative;background:#bfdedd}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#hint{position:absolute;left:16px;right:16px;top:14px;margin:auto;width:fit-content;max-width:calc(100% - 32px);background:#101426;color:#fff;padding:8px 14px;border-radius:8px;font-size:15px;text-align:center}
+#panel{padding:18px max(20px,calc(50% - 340px)) 20px}
+h1{font-size:clamp(26px,6.5vw,38px);line-height:1.08;font-weight:700;margin:0 0 6px;text-wrap:balance}
+p{margin:0 0 14px;max-width:62ch}
+#row{display:flex;flex-wrap:wrap;gap:10px}
+button,label.b{font:500 16px Rubik,system-ui,sans-serif;min-height:48px;padding:12px 20px;border-radius:8px;border:2px solid #fff;background:transparent;color:#fff;cursor:pointer;display:inline-flex;align-items:center}
+.main{background:#fff!important;color:#1238b8!important}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,label.b:focus-within{outline:3px solid #f3a9e8;outline-offset:2px}
+input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
+#bar{height:8px;border-radius:4px;background:#0a2580;margin:0 0 14px;overflow:hidden}#bar i{display:block;height:100%;background:#f3a9e8;width:0;transition:width .3s}
+@media(prefers-reduced-motion:reduce){#bar i{transition:none}}
+@media(min-width:900px) and (max-height:620px){#panel{padding-block:12px}}
+</style></head><body>
+<main id="stage"><canvas id="cv" role="img" aria-label="Gear cube with an arrow showing the next turn"></canvas><div id="hint" hidden></div></main>
+<section id="panel">
+<div aria-live="polite"><h1 id="title">Point your camera at your gear cube</h1><p id="text">Show a corner, so three sides are in view. An arrow appears on the side to turn, and moves on after each turn. No need to scan all six sides.</p></div>
+<div id="bar" hidden><i></i></div>
+<div id="row">
+<button id="cam" class="main">Start camera</button>
+<label class="b" id="photoL">Use a photo<input id="photo" type="file" accept="image/*"></label>
+<button id="next" class="main" hidden>Next turn</button>
+<button id="read" hidden>Read it again</button>
+<button id="back" hidden>Back</button>
+<button id="walk" hidden>Follow without camera</button>
+<button id="stop" hidden>Start over</button>
+</div></section>
+<video id="vid" playsinline muted hidden></video>
+<script id="core">
+/*{{core.js}}*/
+
+</script>
+<script>
+/*{{draw.js}}*/
+
+</script>
+<script>
+{
+const $=i=>document.getElementById(i),cv=$('cv'),c=cv.getContext('2d'),vid=$('vid'),small=document.createElement('canvas'),sc=small.getContext('2d',{willReadFrequently:true});
+const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let sign=-1;try{sign=+localStorage.getItem('gearSign')||-1}catch{}
+let model=buildModel(sign),mode='demo',W=1,H=1,photo=null,stream=null;
+let state=null,pose=null,shown=null,cand=null,candN=0,total=0,lastGood=0,lost=0;
+let walk=null,anim=null,pts=null,drag=-1,busy=false,token=0;
+const SIDE=['top','right side','left side'],HOLD=['bottom','left','right'];
+// the reader runs in a worker so the picture stays smooth
+const wk=new Worker(URL.createObjectURL(new Blob([$('core').textContent+`
+let R;onmessage=({data:q})=>{if(q.sign){R=new Reader(buildModel(q.sign));return}
+R.setImage(q.px,q.w,q.h);let r=null;
+if(q.pose)r=R.track(q.pose);
+const ok=()=>r&&r.mean<.4&&r.margin>.25&&R.seams(r.pose)>.4;
+if(!ok()&&!q.only){const keep=R.refs;const n=R.locate(q.wide);if(n)r=n;else R.refs=keep}
+const good=!!ok();if(good)R.adapt(r,.2);
+postMessage({token:q.token,good,r:r&&{id:r.id,g:r.g,mean:r.mean,margin:r.margin,pose:r.pose}})}`],{type:'text/javascript'})));
+wk.postMessage({sign});
+const show=(o)=>{for(const i of['cam','photoL','read','next','back','walk','stop'])$(i).hidden=!o.includes(i)};
+const say=(t,p)=>{if($('title').textContent!==t)$('title').textContent=t;if($('text').textContent!==p)$('text').textContent=p};
+const hint=t=>{$('hint').hidden=!t;if(t&&$('hint').textContent!==t)$('hint').textContent=t};
+function size(){const r=$('stage').getBoundingClientRect(),d=Math.min(2,devicePixelRatio||1);W=Math.max(1,r.width);H=Math.max(1,r.height);cv.width=W*d;cv.height=H*d;c.setTransform(d,0,0,d,0,0);
+  const k=270/Math.min(W,H);small.width=Math.round(Math.min(W*k,560));small.height=Math.round(Math.min(H*k,560));if(mode==='photo'&&pts)pts=null}
+const ro=new ResizeObserver(size);ro.observe($('stage'));size();
+const guide=()=>[W/2,H/2+4,Math.min(W,H)*.27,.79,.6,0,.14];
+const toSmall=p=>{const a=small.width/W,b=small.height/H;return[p[0]*a,p[1]*b,p[2]*a,p[3],p[4],p[5],p[6]]},toBig=p=>{const a=W/small.width,b=H/small.height;return[p[0]*a,p[1]*b,p[2]*a,p[3],p[4],p[5],p[6]]};
+function fit(ctx,src,sw,sh,w,h,cover){const k=(cover?Math.max:Math.min)(w/sw,h/sh);ctx.drawImage(src,(w-sw*k)/2,(h-sh*k)/2,sw*k,sh*k)}
+function paint(ctx,w,h){ctx.fillStyle='#101426';ctx.fillRect(0,0,w,h);if(mode==='cam'){if(vid.videoWidth)fit(ctx,vid,vid.videoWidth,vid.videoHeight,w,h,true)}else fit(ctx,photo,photo.width,photo.height,w,h,false)}
+function send(o){paint(sc,small.width,small.height);const px=sc.getImageData(0,0,small.width,small.height).data;busy=true;wk.postMessage({px,w:small.width,h:small.height,token,...o},[px.buffer])}
+function sentence(sol){const m=sol[0];let n=1;while(sol[n]===m)n++;const f=m%3;
+  return[`Turn the ${SIDE[f]} ${m<3?'clockwise':'anticlockwise'}`,`Half a turn, holding the ${HOLD[f]} still.${n>1?` Then the same turn ${n===2?'once':n-1+' times'} more.`:''} ${sol.length===1?'This is the last turn.':sol.length+' half turns to go.'}`]}
+function progress(left){$('bar').hidden=!total;$('bar').firstElementChild.style.width=(total?100*(total-left)/total:0)+'%'}
+function commit(s){const old=state;state=s;if(old&&!model.D[old.id])total=0;
+  if(old&&old.g===s.g&&old.id!==s.id){ // learn the gears' spin direction if this cube is built the other way round
+    const alt=buildModel(-sign),here=[0,1,2,3,4,5].some(m=>model.move(old.id,m)===s.id);
+    if(!here){const key=(M,i)=>M.T[i].map((x,p)=>[M.corners,...M.slices,M.centres][p].list[x].join()).join('|'),a=key(model,old.id),b=key(model,s.id),i=alt.T.findIndex((_,j)=>key(alt,j)===a);
+      if(i>=0&&[0,1,2,3,4,5].some(m=>key(alt,alt.move(i,m))===b)){sign=-sign;const j=alt.T.findIndex((_,q)=>key(alt,q)===b);model=alt;state={id:j,g:s.g};token++;busy=false;wk.postMessage({sign});try{localStorage.setItem('gearSign',sign)}catch{}}}
+    navigator.vibrate?.(40)}
+  tell()}
+function tell(){const sol=model.solve(state.id);total=Math.max(total,sol.length);progress(sol.length);
+  if(!sol.length){say('Solved!','Every side is one colour. Scramble it and point the camera again whenever you like.');navigator.vibrate?.([60,60,120])}else say(...sentence(sol));
+  if(mode==='cam')show(sol.length?['walk','stop']:['stop']);if(mode==='photo')show(sol.length?['next','read','stop']:['stop'])}
+wk.onmessage=({data:q})=>{if(q.token!==token)return;busy=false;const now=performance.now();
+  if(mode==='photo'){if(q.r){pose=toBig(q.r.pose);pts=null}if(q.good){state={id:q.r.id,g:q.r.g};total=0;hint('Check that the outline sits on your cube');tell()}
+    else{state=null;pose=guide();say("I couldn't read that one","Drag the dots onto the cube's corners, then read it again. Or take another photo in even light with a corner facing you.");show(['read','photoL','stop']);hint('Drag the dots onto the corners')}return}
+  if(mode!=='cam')return;
+  if(q.good){lastGood=now;const p=toBig(q.r.pose);pose=pose&&Math.hypot(p[0]-pose[0],p[1]-pose[1])<p[2]*.6?pose.map((x,i)=>x+(p[i]-x)*.6):p;
+    const k=q.r.id+','+q.r.g;if(k===cand)candN++;else{cand=k;candN=1}
+    if(candN>=3&&(!state||state.id!==q.r.id||state.g!==q.r.g))commit({id:q.r.id,g:q.r.g})}
+  else if(now-lastGood>500){pose=null;cand=null}};
+function outline(p,dots){const P=projector(p),v=pts||VERT.map(P);const E=[];VERT.forEach((a,i)=>VERT.forEach((b,j)=>{if(j>i&&a.filter((x,k)=>x!==b[k]).length===1&&i!==7&&j!==7)E.push([i,j])}));
+  for(const[w,s]of[[7,'#101426'],[3,'#fff']]){c.lineWidth=w;c.strokeStyle=s;c.lineCap='round';c.beginPath();for(const[a,b]of E){c.moveTo(v[a][0],v[a][1]);c.lineTo(v[b][0],v[b][1])}c.stroke()}
+  if(dots)for(let i=0;i<7;i++){c.beginPath();c.arc(v[i][0],v[i][1],11,0,7);c.fillStyle='#f3a9e8';c.fill();c.lineWidth=3;c.strokeStyle='#101426';c.stroke()}}
+const demo={id:0,t:0,sol:[]};const newDemo=()=>{let i=Math.random()*model.T.length|0;while(model.D[i]<4||model.D[i]>7)i=Math.random()*model.T.length|0;demo.id=i};newDemo();
+const ease=t=>t<.5?2*t*t:1-2*(1-t)**2;
+let prev=performance.now(),sent=0;
+function frame(now){requestAnimationFrame(frame);const dt=Math.min(60,now-prev);prev=now;
+  if(mode==='demo'||mode==='walk'){c.fillStyle='#bfdedd';c.fillRect(0,0,W,H);const p=guide();p[2]=Math.min(W,H)*.29;const P=projector(p);
+    // table edge: one flat lilac field under the cube
+    c.fillStyle='#c9a3dc';c.beginPath();c.moveTo(0,H*.66);c.lineTo(W,H*.52);c.lineTo(W,H);c.lineTo(0,H);c.fill();
+    if(mode==='demo'){const sol=model.solve(demo.id);if(!sol.length){demo.t+=dt/2500;drawCube(c,P,model,{id:0,g:0});if(demo.t>1){demo.t=0;newDemo()}}
+      else{if(!calm)demo.t+=dt/2100;const t=Math.max(0,demo.t*2-1);drawCube(c,P,model,{id:demo.id,g:0},{move:sol[0],t:ease(Math.min(1,t))});if(demo.t<.5)drawArrow(c,P,sol[0],p[2],now);if(demo.t>=1){demo.id=model.move(demo.id,sol[0]);demo.t=0}}}
+    else{const i=walk.i,s={id:walk.ids[i],g:walk.g};if(anim){anim.t+=dt/650;if(anim.t>=1){walk.i++;anim=null;stepText()}else drawCube(c,P,model,s,{move:walk.sol[i],t:ease(anim.t)})}
+      if(!anim){drawCube(c,P,model,{id:walk.ids[walk.i],g:walk.g});if(walk.sol[walk.i]!=null)drawArrow(c,P,walk.sol[walk.i],p[2],calm?0:now)}}
+    return}
+  if(mode==='cam'){paint(c,W,H);if(!busy&&vid.readyState>1&&now-sent>90){sent=now;send({pose:pose&&toSmall(pose)})}
+    if(pose){hint('');if(state&&cand===state.id+','+state.g){const s=model.solve(state.id);if(s.length)drawArrow(c,projector(pose),s[0],pose[2],calm?0:now);else outline(pose)}else outline(pose)}
+    else{outline(guide());hint(state?'Finish the turn, then show three sides again':'Fit your cube to the outline')}
+    if(state){const q=projector([54,62,24,.79,.6,0,.14]);c.fillStyle='#101426cc';c.fillRect(10,16,88,92);drawCube(c,q,model,state,{line:.4})}}
+  if(mode==='photo'){paint(c,W,H);if(pose){outline(pose,!state);if(state){const s=model.solve(state.id);if(s.length)drawArrow(c,projector(pose),s[0],pose[2],calm?0:now)}}}}
+requestAnimationFrame(frame);
+function reset(){token++;busy=false;state=pose=cand=anim=walk=pts=null;candN=total=0;progress(0);hint('');stream?.getTracks().forEach(t=>t.stop());stream=null;vid.srcObject=null}
+$('stop').onclick=()=>{reset();mode='demo';show(['cam','photoL']);say('Point your camera at your gear cube','Show a corner, so three sides are in view. An arrow appears on the side to turn, and moves on after each turn. No need to scan all six sides.')};
+$('cam').onclick=async()=>{reset();const mine=token;$('cam').disabled=true;try{
+    if(!navigator.mediaDevices?.getUserMedia)throw 0;
+    const s=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:960}},audio:false});
+    if(mine!==token){s.getTracks().forEach(t=>t.stop());return}
+    stream=s;vid.srcObject=s;await vid.play();mode='cam';show(['stop']);say('Show me three sides','Hold the cube with a corner facing the camera and one side on top. Keep your fingers off those three sides.')
+  }catch{mode='demo';show(['photoL','cam']);say("The camera isn't available here","Allow the camera if you were asked. If you're in the Claude app, open this page in Safari or Chrome instead, or take a photo.")}
+  finally{$('cam').disabled=false}};
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&mode==='cam')$('stop').click()});
+$('photo').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;reset();const mine=token;
+  try{const im=new Image();im.src=URL.createObjectURL(f);await im.decode();if(mine!==token)return;const k=Math.min(1,1600/Math.max(im.naturalWidth,im.naturalHeight));photo=document.createElement('canvas');photo.width=im.naturalWidth*k;photo.height=im.naturalHeight*k;photo.getContext('2d').drawImage(im,0,0,photo.width,photo.height);URL.revokeObjectURL(im.src);
+    mode='photo';show(['stop']);say('Finding your cube','This takes a few seconds.');send({wide:true})}
+  catch{say("That photo wouldn't open",'Try a JPEG or PNG, or take a new photo.')}};
+$('read').onclick=()=>{if(busy)return;if(state){state=null;total=0;progress(0);show(['read','photoL','stop']);say('Line up the outline',"Drag the dots onto the cube's corners, then read it again.");hint('Drag the dots onto the corners');return}
+  say('Reading your cube','One moment.');send({pose:toSmall(pose),only:true})};
+function startWalk(){const s=state,sol=model.solve(s.id),ids=[s.id];for(const m of sol)ids.push(model.move(ids[ids.length-1],m));reset();total=sol.length;walk={sol,ids,g:s.g,i:0};mode='walk';stepText()}
+function stepText(){const r=walk.sol.slice(walk.i);progress(r.length);if(r.length)say(...sentence(r));else say('Solved!','Every side should be one colour. If not, start over and read the cube again.');show(r.length?['next','back','stop']:['back','stop']);$('back').disabled=!walk.i}
+$('walk').onclick=startWalk;
+$('next').onclick=()=>{if(mode==='photo')startWalk();if(anim||walk.sol[walk.i]==null)return;if(calm){walk.i++;stepText()}else anim={t:0}};
+$('back').onclick=()=>{if(anim)anim=null;else if(walk.i)walk.i--;stepText()};
+const xy=e=>{const r=cv.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
+cv.onpointerdown=e=>{if(mode!=='photo'||state||!pose||busy)return;const[x,y]=xy(e),v=pts||(pts=VERT.map(projector(pose)));let b=34;drag=-1;for(let i=0;i<7;i++){const d=Math.hypot(v[i][0]-x,v[i][1]-y);if(d<b){b=d;drag=i}}if(drag>=0)cv.setPointerCapture(e.pointerId)};
+cv.onpointermove=e=>{if(drag<0||!pts)return;const[x,y]=xy(e);pts[drag]=[x,y,0]};
+cv.onpointerup=cv.onpointercancel=()=>{if(drag<0)return;drag=-1;if(pts)pose=fitPose(pose,pts)};
+show(['cam','photoL']);
+}
+</script></body></html>
