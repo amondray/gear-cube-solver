@@ -9,9 +9,11 @@ async function follow(page){const said=[];
     const m=t.match(/^Turn the (.+) (clockwise|anticlockwise|half way round)$/);check(m&&SIDES.includes(m[1]),'unexpected: '+t);
     said.push(SIDES.indexOf(m[1])*3+['clockwise','half way round','anticlockwise'].indexOf(m[2]));check(said.length<250,'too many turns');await page.click('#next3')}
   check(await page.evaluate(ms=>isSolved3(run3(sim3,ms)),said),'the turns do not solve the cube');return said.length}
-const start=async s=>{const o=await open(null,{reducedMotion:'reduce'},'');o.page.setDefaultTimeout(15000);
+// Previews that forbid workers: refused at once, or failing a moment later
+const BLOCK={refused:()=>{window.Worker=class{constructor(){throw new DOMException('Failed to construct Worker','SecurityError')}}},failed:()=>{window.Worker=class{constructor(){setTimeout(()=>this.onerror({message:'blocked'}),50)}postMessage(){}terminate(){}}}};
+const start=async(s,block)=>{const o=await open(BLOCK[block]||null,{reducedMotion:'reduce'},'');o.page.setDefaultTimeout(15000);
   await o.page.evaluate(s=>{const r=Sim.rng(s);window.sim3=run3(HOME,Array.from({length:30},()=>r()*18|0))},s);return o};
-async function byHand(){const{browser,page,errors}=await start(seed);
+async function byHand(block){const{browser,page,errors}=await start(seed,block);
   try{
     await page.click('#go3');await page.click('#w-quick');
     await page.click('#solve3');check(/blank/.test(await title(page,'enterTitle')),'blank stickers were accepted');
@@ -25,7 +27,11 @@ async function byHand(){const{browser,page,errors}=await start(seed);
     for(const k of['layers','cfop']){await page.click('#other3');const says=+(await page.textContent(`#w-${k} i`)).match(/\d+/)[0];await page.click('#w-'+k);n[k]=await follow(page);check(n[k]===says,`${k} took ${n[k]} turns, not ${says}`)}
     await page.goBack();await page.waitForSelector('#pick:not([hidden])');
     await page.click('#goGear');await page.waitForSelector('#gear:not([hidden]) #cam');
-    check(!errors.length,errors.join('; '));return`By hand: ${JSON.stringify(n)}`;
+    // The Gear Cube reader too, from a simulated photo that is known to read
+    const url=await page.evaluate(()=>{const M=buildModel(-1),r=Sim.rng(501),st={id:r()*M.T.length|0,g:r()*24|0};return Sim.still(540,720,r,M,st).canvas.toDataURL()});
+    await page.setInputFiles('#photo',{name:'p.png',mimeType:'image/png',buffer:Buffer.from(url.split(',')[1],'base64')});
+    await page.waitForFunction(()=>/^(Turn|I couldn)/.test(document.getElementById('title').textContent),null,{timeout:30000});check(/^Turn/.test(await title(page,'title')),'the Gear Cube photo was not read');
+    check(!errors.length,errors.join('; '));return`By hand${block?`, workers ${block}`:''}: ${JSON.stringify(n)}`;
   }finally{await browser.close()}}
 async function byCamera(s,warm){const{browser,page,errors}=await start(s);
   try{
@@ -42,4 +48,4 @@ async function byCamera(s,warm){const{browser,page,errors}=await start(s);
     check(!wrong,`${wrong} stickers misread`);await page.click('#solve3');await page.waitForSelector('#run:not([hidden])');const n=await follow(page);
     check(!errors.length,errors.join('; '));return`By camera (${warm<0?'cool':'warm'} light): solved in ${n} turns`;
   }finally{await browser.close()}}
-Promise.allSettled([byHand(),byCamera(seed+1,.18),byCamera(seed+2,-.18)]).then(R=>{for(const r of R)console.log(r.status==='fulfilled'?r.value:'FAIL: '+r.reason.message.split('\n')[0]);const ok=R.every(r=>r.status==='fulfilled');console.log(ok?'PASS':'FAIL');if(!ok)process.exitCode=1});
+Promise.allSettled([byHand(),byHand('refused'),byHand('failed'),byCamera(seed+1,.18),byCamera(seed+2,-.18)]).then(R=>{for(const r of R)console.log(r.status==='fulfilled'?r.value:'FAIL: '+r.reason.message.split('\n')[0]);const ok=R.every(r=>r.status==='fulfilled');console.log(ok?'PASS':'FAIL');if(!ok)process.exitCode=1});

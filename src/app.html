@@ -101,15 +101,8 @@ let model=buildModel(sign),mode='demo',W=1,H=1,photo=null,stream=null;
 let state=null,pose=null,shown=null,cand=null,candN=0,total=0,lastGood=0,lost=0;
 let walk=null,anim=null,pts=null,drag=-1,busy=false,token=0;
 const SIDE=['top','right side','left side'],HOLD=['bottom','left','right'];
-// the reader runs in a worker so the picture stays smooth
-const wk=new Worker(URL.createObjectURL(new Blob([$('core').textContent+`
-let R;onmessage=({data:q})=>{if(q.sign){R=new Reader(buildModel(q.sign));return}
-R.setImage(q.px,q.w,q.h);let r=null;
-if(q.pose)r=R.track(q.pose);
-const ok=()=>r&&r.mean<.4&&r.margin>.25&&R.seams(r.pose)>.4;
-if(!ok()&&!q.only){const keep=R.refs;const n=R.locate(q.wide);if(n)r=n;else R.refs=keep}
-const good=!!ok();if(good)R.adapt(r,.2);
-postMessage({token:q.token,good,r:r&&{id:r.id,g:r.g,mean:r.mean,margin:r.margin,pose:r.pose}})}`],{type:'text/javascript'})));
+// the reader runs in a worker, where allowed, so the picture stays smooth
+const wk=helper(['core'],readerJob,got);
 wk.postMessage({sign});
 const show=(o)=>{for(const i of['cam','photoL','read','next','back','walk','stop'])$(i).hidden=!o.includes(i)};
 const say=(t,p)=>{if($('title').textContent!==t)$('title').textContent=t;if($('text').textContent!==p)$('text').textContent=p};
@@ -135,14 +128,14 @@ function commit(s){const old=state;state=s;if(old&&!model.D[old.id])total=0;
 function tell(){const sol=model.solve(state.id);total=Math.max(total,sol.length);progress(sol.length);
   if(!sol.length){say('Solved!','Every side is one colour. Scramble it and point the camera again whenever you like.');navigator.vibrate?.([60,60,120])}else say(...sentence(sol));
   if(mode==='cam')show(sol.length?['walk','stop']:['stop']);if(mode==='photo')show(sol.length?['next','read','stop']:['stop'])}
-wk.onmessage=({data:q})=>{if(q.token!==token)return;busy=false;const now=performance.now();
+function got(q){if(q.token!==token)return;busy=false;const now=performance.now();
   if(mode==='photo'){if(q.r){pose=toBig(q.r.pose);pts=null}if(q.good){state={id:q.r.id,g:q.r.g};total=0;hint('Check that the outline sits on your cube');tell()}
     else{state=null;pose=guide();say("I couldn't read that one","Drag the dots onto the cube's corners, then read it again. Or take another photo in even light with a corner facing you.");show(['read','photoL','stop']);hint('Drag the dots onto the corners')}return}
   if(mode!=='cam')return;
   if(q.good){lastGood=now;const p=toBig(q.r.pose);pose=pose&&Math.hypot(p[0]-pose[0],p[1]-pose[1])<p[2]*.6?pose.map((x,i)=>x+(p[i]-x)*.6):p;
     const k=q.r.id+','+q.r.g;if(k===cand)candN++;else{cand=k;candN=1}
     if(candN>=3&&(!state||state.id!==q.r.id||state.g!==q.r.g))commit({id:q.r.id,g:q.r.g})}
-  else if(now-lastGood>500){pose=null;cand=null}};
+  else if(now-lastGood>500){pose=null;cand=null}}
 function outline(p,dots){const P=projector(p),v=pts||VERT.map(P);const E=[];VERT.forEach((a,i)=>VERT.forEach((b,j)=>{if(j>i&&a.filter((x,k)=>x!==b[k]).length===1&&i!==7&&j!==7)E.push([i,j])}));
   for(const[w,s]of[[7,'#101426'],[3,'#fff']]){c.lineWidth=w;c.strokeStyle=s;c.lineCap='round';c.beginPath();for(const[a,b]of E){c.moveTo(v[a][0],v[a][1]);c.lineTo(v[b][0],v[b][1])}c.stroke()}
   if(dots)for(let i=0;i<7;i++){c.beginPath();c.arc(v[i][0],v[i][1],11,0,7);c.fillStyle='#f3a9e8';c.fill();c.lineWidth=3;c.strokeStyle='#101426';c.stroke()}}
@@ -195,9 +188,10 @@ show(['cam','photoL']);
 let menuId=0;for(const m of[1,0,2,0,1])menuId=model.move(menuId,m);
 const menuModel=model; // the learned gear direction can replace the model, and its numbering with it
 function menuPics(){still($('picGear'),'#bfdedd',(x,P)=>drawCube(x,P,menuModel,{id:menuId,g:0}));still($('pic3'),'#c9a3dc',(x,P)=>draw3(x,P,Cube3.sample))}
-function route(){const at={'#gear':'gear','#3x3x3':'c3'}[location.hash]||'pick';$('stop').onclick();$('pick').hidden=at!=='pick';$('gear').hidden=at!=='gear';Cube3.show(at==='c3');if(at==='pick')menuPics()}
-const goTo=h=>{location.hash=h};
+let open=null;
+function route(h){if(h===open)return;open=h;const at={'#gear':'gear','#3x3x3':'c3'}[h]||'pick';$('stop').onclick();$('pick').hidden=at!=='pick';$('gear').hidden=at!=='gear';Cube3.show(at==='c3');if(at==='pick')menuPics()}
+const goTo=h=>{route(h);try{location.hash=h}catch{}}; // some previews do not let a page change its address
 $('goGear').onclick=()=>goTo('#gear');$('go3').onclick=()=>goTo('#3x3x3');for(const i of['gearHome','waysHome'])$(i).onclick=()=>goTo('');
-addEventListener('hashchange',route);new ResizeObserver(()=>{if(!$('pick').hidden)menuPics()}).observe($('pick'));route();
+addEventListener('hashchange',()=>route(location.hash));new ResizeObserver(()=>{if(!$('pick').hidden)menuPics()}).observe($('pick'));route(location.hash);
 }
 </script></body></html>

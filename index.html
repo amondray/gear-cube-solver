@@ -213,6 +213,14 @@ class Reader{
   adapt(r,rate=.4){const P=projector(r.pose),S=HEX.map(()=>[]);for(const[v,c]of this.expect(r)){const[x,y]=P(v),o=((y|0)*this.w+(x|0))*3,l=[this.L[o]||0,this.L[o+1]||0,this.L[o+2]||0];if(cdist(l,this.refs[c])<.7)S[c].push(l)}
     this.refs=this.refs.map((q,c)=>{const l=S[c];if(l.length<5)return q;return q.map((x,i)=>{const a=l.map(z=>z[i]).sort((m,n)=>m-n)[l.length>>1],b=x*(1-rate)+a*rate,z=BASE_REFS[0][c][i],lim=i?.035:.2;return Math.max(z-lim,Math.min(z+lim,b))})})}
 }
+// Answers one message at a time: {sign} starts afresh, anything else is an image to read
+function readerJob(){let R;return q=>{if(q.sign){R=new Reader(buildModel(q.sign));return}
+  R.setImage(q.px,q.w,q.h);let r=null;
+  if(q.pose)r=R.track(q.pose);
+  const ok=()=>r&&r.mean<.4&&r.margin>.25&&R.seams(r.pose)>.4;
+  if(!ok()&&!q.only){const keep=R.refs;const n=R.locate(q.wide);if(n)r=n;else R.refs=keep}
+  const good=!!ok();if(good)R.adapt(r,.2);
+  return{token:q.token,good,r:r&&{id:r.id,g:r.g,mean:r.mean,margin:r.margin,pose:r.pose}}}}
 </script>
 <script id="core3">
 // ---------- 3x3x3 cube model and solvers ----------
@@ -344,6 +352,7 @@ function quick(loc,ms=1200,enough=20){if(isSolved3(loc))return[];const T=quickTa
   return best}
 const WAYS=[['quick',loc=>{const ms=quick(loc);return ms.length?[{name:'Quick solve','why':'These turns are worked out by computer, so the cube looks mixed up until the last few.',ms}]:[]}],['layers',layers],['cfop',cfop]];
 const solve3=loc=>Object.fromEntries(WAYS.map(([k,f])=>[k,f(loc)]));
+function solveJob(){return q=>({job:q.job,ways:solve3(q.loc)})}
 </script>
 <script>
 // ---------- Drawing the cube ----------
@@ -410,6 +419,16 @@ function arrow3(c,P,m,size,time=0){const f=m/3|0,dir=m%3===2?-1:1,n=N6[f],a=[0,1
 </script>
 <script>
 // ---------- 3x3x3 screens: ways, colours, camera scan and steps ----------
+// Runs a job in a worker made from the page's own scripts. Some previews forbid workers, either at once or a moment
+// later, so messages wait until the worker says it is ready; failing that, the same job runs in the page.
+function helper(ids,make,reply){let w=null,job=null,wait=[];
+  const here=()=>{if(job)return;w?.terminate();w=null;job=make();const l=wait;wait=null;l.forEach(m=>run(m[0]))};
+  const run=q=>setTimeout(()=>{let r;try{r=job(q)}catch(e){console.error(e);r={token:q.token,job:q.job}}if(r)reply(r)},30); // lets the page show its message first
+  try{w=new Worker(URL.createObjectURL(new Blob([ids.map(i=>document.getElementById(i).textContent).join('\n')+`\nconst job=${make.name}();onmessage=({data:q})=>{const r=job(q);if(r)postMessage(r)};postMessage('ready')`],{type:'text/javascript'})));
+    const late=setTimeout(here,4000);
+    w.onmessage=({data:q})=>{if(q!=='ready')return reply(q);clearTimeout(late);if(!wait)return;const l=wait;wait=null;l.forEach(m=>w.postMessage(...m))};
+    w.onerror=e=>{e.preventDefault?.();if(wait){clearTimeout(late);here()}else console.error(e.message)}}catch{here()}
+  return{postMessage(q,moved=[]){if(job)run(q);else if(wait)wait.push([q,moved]);else w.postMessage(q,moved)}}}
 const Cube3=(()=>{
 const $=i=>document.getElementById(i),SIDES=['top','right side','front','bottom','left side','back'],NAMES=['yellow','orange','green','white','red','blue'],calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const HOLD='Hold the cube with the yellow centre on top and the green centre facing you.';
@@ -446,10 +465,8 @@ const WRONG={blank:()=>['Some stickers are still blank','Paint every sticker, th
 $('solve3').onclick=()=>{const r=readColours(col);if(r.err){ask(...WRONG[r.err](r));paint(r.at||(r.err==='blank'?HOME.filter(x=>col[x]<0):[]));$('enter').scrollTop=0;return}
   paint();if(isSolved3(r.loc)){ask('This cube is already solved','Scramble it, then enter the new colours.');return}
   loc=r.loc;busy(true);const mine=++job;
-  // Solving runs in a worker, because the quick solve searches for a second or two
-  if(!wk){wk=new Worker(URL.createObjectURL(new Blob([$('core').textContent+$('core3').textContent+';onmessage=({data:q})=>postMessage({job:q.job,ways:solve3(q.loc)})'],{type:'text/javascript'})));
-    wk.onmessage=({data:q})=>{if(q.job!==job)return;busy(false);found=q.ways;if(screen==='enter')walk()};
-    wk.onerror=()=>{busy(false);wk=null;ask('Something went wrong','Try solving it again.')}}
+  // Solving runs in a worker where allowed, because the quick solve searches for a second or two
+  wk=wk||helper(['core','core3'],solveJob,q=>{if(q.job!==job)return;busy(false);if(!q.ways){ask('Something went wrong','Try solving it again.');return}found=q.ways;if(screen==='enter')walk()});
   wk.postMessage({job:mine,loc})};
 $('mix').onclick=()=>{changed();col=coloursOf(mixed(25));ask('Here is a mixed-up example','Choose Solve it to see how it is done, or clear it and enter your own.');paint()};
 $('clear').onclick=()=>{changed();col=blank();ask();paint()};
@@ -509,15 +526,8 @@ let model=buildModel(sign),mode='demo',W=1,H=1,photo=null,stream=null;
 let state=null,pose=null,shown=null,cand=null,candN=0,total=0,lastGood=0,lost=0;
 let walk=null,anim=null,pts=null,drag=-1,busy=false,token=0;
 const SIDE=['top','right side','left side'],HOLD=['bottom','left','right'];
-// the reader runs in a worker so the picture stays smooth
-const wk=new Worker(URL.createObjectURL(new Blob([$('core').textContent+`
-let R;onmessage=({data:q})=>{if(q.sign){R=new Reader(buildModel(q.sign));return}
-R.setImage(q.px,q.w,q.h);let r=null;
-if(q.pose)r=R.track(q.pose);
-const ok=()=>r&&r.mean<.4&&r.margin>.25&&R.seams(r.pose)>.4;
-if(!ok()&&!q.only){const keep=R.refs;const n=R.locate(q.wide);if(n)r=n;else R.refs=keep}
-const good=!!ok();if(good)R.adapt(r,.2);
-postMessage({token:q.token,good,r:r&&{id:r.id,g:r.g,mean:r.mean,margin:r.margin,pose:r.pose}})}`],{type:'text/javascript'})));
+// the reader runs in a worker, where allowed, so the picture stays smooth
+const wk=helper(['core'],readerJob,got);
 wk.postMessage({sign});
 const show=(o)=>{for(const i of['cam','photoL','read','next','back','walk','stop'])$(i).hidden=!o.includes(i)};
 const say=(t,p)=>{if($('title').textContent!==t)$('title').textContent=t;if($('text').textContent!==p)$('text').textContent=p};
@@ -543,14 +553,14 @@ function commit(s){const old=state;state=s;if(old&&!model.D[old.id])total=0;
 function tell(){const sol=model.solve(state.id);total=Math.max(total,sol.length);progress(sol.length);
   if(!sol.length){say('Solved!','Every side is one colour. Scramble it and point the camera again whenever you like.');navigator.vibrate?.([60,60,120])}else say(...sentence(sol));
   if(mode==='cam')show(sol.length?['walk','stop']:['stop']);if(mode==='photo')show(sol.length?['next','read','stop']:['stop'])}
-wk.onmessage=({data:q})=>{if(q.token!==token)return;busy=false;const now=performance.now();
+function got(q){if(q.token!==token)return;busy=false;const now=performance.now();
   if(mode==='photo'){if(q.r){pose=toBig(q.r.pose);pts=null}if(q.good){state={id:q.r.id,g:q.r.g};total=0;hint('Check that the outline sits on your cube');tell()}
     else{state=null;pose=guide();say("I couldn't read that one","Drag the dots onto the cube's corners, then read it again. Or take another photo in even light with a corner facing you.");show(['read','photoL','stop']);hint('Drag the dots onto the corners')}return}
   if(mode!=='cam')return;
   if(q.good){lastGood=now;const p=toBig(q.r.pose);pose=pose&&Math.hypot(p[0]-pose[0],p[1]-pose[1])<p[2]*.6?pose.map((x,i)=>x+(p[i]-x)*.6):p;
     const k=q.r.id+','+q.r.g;if(k===cand)candN++;else{cand=k;candN=1}
     if(candN>=3&&(!state||state.id!==q.r.id||state.g!==q.r.g))commit({id:q.r.id,g:q.r.g})}
-  else if(now-lastGood>500){pose=null;cand=null}};
+  else if(now-lastGood>500){pose=null;cand=null}}
 function outline(p,dots){const P=projector(p),v=pts||VERT.map(P);const E=[];VERT.forEach((a,i)=>VERT.forEach((b,j)=>{if(j>i&&a.filter((x,k)=>x!==b[k]).length===1&&i!==7&&j!==7)E.push([i,j])}));
   for(const[w,s]of[[7,'#101426'],[3,'#fff']]){c.lineWidth=w;c.strokeStyle=s;c.lineCap='round';c.beginPath();for(const[a,b]of E){c.moveTo(v[a][0],v[a][1]);c.lineTo(v[b][0],v[b][1])}c.stroke()}
   if(dots)for(let i=0;i<7;i++){c.beginPath();c.arc(v[i][0],v[i][1],11,0,7);c.fillStyle='#f3a9e8';c.fill();c.lineWidth=3;c.strokeStyle='#101426';c.stroke()}}
@@ -603,9 +613,10 @@ show(['cam','photoL']);
 let menuId=0;for(const m of[1,0,2,0,1])menuId=model.move(menuId,m);
 const menuModel=model; // the learned gear direction can replace the model, and its numbering with it
 function menuPics(){still($('picGear'),'#bfdedd',(x,P)=>drawCube(x,P,menuModel,{id:menuId,g:0}));still($('pic3'),'#c9a3dc',(x,P)=>draw3(x,P,Cube3.sample))}
-function route(){const at={'#gear':'gear','#3x3x3':'c3'}[location.hash]||'pick';$('stop').onclick();$('pick').hidden=at!=='pick';$('gear').hidden=at!=='gear';Cube3.show(at==='c3');if(at==='pick')menuPics()}
-const goTo=h=>{location.hash=h};
+let open=null;
+function route(h){if(h===open)return;open=h;const at={'#gear':'gear','#3x3x3':'c3'}[h]||'pick';$('stop').onclick();$('pick').hidden=at!=='pick';$('gear').hidden=at!=='gear';Cube3.show(at==='c3');if(at==='pick')menuPics()}
+const goTo=h=>{route(h);try{location.hash=h}catch{}}; // some previews do not let a page change its address
 $('goGear').onclick=()=>goTo('#gear');$('go3').onclick=()=>goTo('#3x3x3');for(const i of['gearHome','waysHome'])$(i).onclick=()=>goTo('');
-addEventListener('hashchange',route);new ResizeObserver(()=>{if(!$('pick').hidden)menuPics()}).observe($('pick'));route();
+addEventListener('hashchange',()=>route(location.hash));new ResizeObserver(()=>{if(!$('pick').hidden)menuPics()}).observe($('pick'));route(location.hash);
 }
 </script></body></html>

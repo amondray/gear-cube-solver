@@ -1,4 +1,14 @@
 // ---------- 3x3x3 screens: ways, colours, camera scan and steps ----------
+// Runs a job in a worker made from the page's own scripts. Some previews forbid workers, either at once or a moment
+// later, so messages wait until the worker says it is ready; failing that, the same job runs in the page.
+function helper(ids,make,reply){let w=null,job=null,wait=[];
+  const here=()=>{if(job)return;w?.terminate();w=null;job=make();const l=wait;wait=null;l.forEach(m=>run(m[0]))};
+  const run=q=>setTimeout(()=>{let r;try{r=job(q)}catch(e){console.error(e);r={token:q.token,job:q.job}}if(r)reply(r)},30); // lets the page show its message first
+  try{w=new Worker(URL.createObjectURL(new Blob([ids.map(i=>document.getElementById(i).textContent).join('\n')+`\nconst job=${make.name}();onmessage=({data:q})=>{const r=job(q);if(r)postMessage(r)};postMessage('ready')`],{type:'text/javascript'})));
+    const late=setTimeout(here,4000);
+    w.onmessage=({data:q})=>{if(q!=='ready')return reply(q);clearTimeout(late);if(!wait)return;const l=wait;wait=null;l.forEach(m=>w.postMessage(...m))};
+    w.onerror=e=>{e.preventDefault?.();if(wait){clearTimeout(late);here()}else console.error(e.message)}}catch{here()}
+  return{postMessage(q,moved=[]){if(job)run(q);else if(wait)wait.push([q,moved]);else w.postMessage(q,moved)}}}
 const Cube3=(()=>{
 const $=i=>document.getElementById(i),SIDES=['top','right side','front','bottom','left side','back'],NAMES=['yellow','orange','green','white','red','blue'],calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const HOLD='Hold the cube with the yellow centre on top and the green centre facing you.';
@@ -35,10 +45,8 @@ const WRONG={blank:()=>['Some stickers are still blank','Paint every sticker, th
 $('solve3').onclick=()=>{const r=readColours(col);if(r.err){ask(...WRONG[r.err](r));paint(r.at||(r.err==='blank'?HOME.filter(x=>col[x]<0):[]));$('enter').scrollTop=0;return}
   paint();if(isSolved3(r.loc)){ask('This cube is already solved','Scramble it, then enter the new colours.');return}
   loc=r.loc;busy(true);const mine=++job;
-  // Solving runs in a worker, because the quick solve searches for a second or two
-  if(!wk){wk=new Worker(URL.createObjectURL(new Blob([$('core').textContent+$('core3').textContent+';onmessage=({data:q})=>postMessage({job:q.job,ways:solve3(q.loc)})'],{type:'text/javascript'})));
-    wk.onmessage=({data:q})=>{if(q.job!==job)return;busy(false);found=q.ways;if(screen==='enter')walk()};
-    wk.onerror=()=>{busy(false);wk=null;ask('Something went wrong','Try solving it again.')}}
+  // Solving runs in a worker where allowed, because the quick solve searches for a second or two
+  wk=wk||helper(['core','core3'],solveJob,q=>{if(q.job!==job)return;busy(false);if(!q.ways){ask('Something went wrong','Try solving it again.');return}found=q.ways;if(screen==='enter')walk()});
   wk.postMessage({job:mine,loc})};
 $('mix').onclick=()=>{changed();col=coloursOf(mixed(25));ask('Here is a mixed-up example','Choose Solve it to see how it is done, or clear it and enter your own.');paint()};
 $('clear').onclick=()=>{changed();col=blank();ask();paint()};

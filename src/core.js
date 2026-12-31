@@ -130,3 +130,11 @@ class Reader{
   adapt(r,rate=.4){const P=projector(r.pose),S=HEX.map(()=>[]);for(const[v,c]of this.expect(r)){const[x,y]=P(v),o=((y|0)*this.w+(x|0))*3,l=[this.L[o]||0,this.L[o+1]||0,this.L[o+2]||0];if(cdist(l,this.refs[c])<.7)S[c].push(l)}
     this.refs=this.refs.map((q,c)=>{const l=S[c];if(l.length<5)return q;return q.map((x,i)=>{const a=l.map(z=>z[i]).sort((m,n)=>m-n)[l.length>>1],b=x*(1-rate)+a*rate,z=BASE_REFS[0][c][i],lim=i?.035:.2;return Math.max(z-lim,Math.min(z+lim,b))})})}
 }
+// Answers one message at a time: {sign} starts afresh, anything else is an image to read
+function readerJob(){let R;return q=>{if(q.sign){R=new Reader(buildModel(q.sign));return}
+  R.setImage(q.px,q.w,q.h);let r=null;
+  if(q.pose)r=R.track(q.pose);
+  const ok=()=>r&&r.mean<.4&&r.margin>.25&&R.seams(r.pose)>.4;
+  if(!ok()&&!q.only){const keep=R.refs;const n=R.locate(q.wide);if(n)r=n;else R.refs=keep}
+  const good=!!ok();if(good)R.adapt(r,.2);
+  return{token:q.token,good,r:r&&{id:r.id,g:r.g,mean:r.mean,margin:r.margin,pose:r.pose}}}}

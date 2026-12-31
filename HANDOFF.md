@@ -10,7 +10,7 @@ The app opens on a menu with pictures of two cubes: the Gear Cube above, and the
 ## Stack and architecture
 - Plain HTML, CSS and JavaScript. No framework or runtime dependencies; Google Fonts (Rubik) is optional.
 - `build.py` inlines `src/` into one self-contained `index.html`.
-- Reading runs in a Web Worker built from the text of `<script id="core">`, so `core.js` must work without the DOM.
+- Reading and solving run in Web Workers built from the page's own scripts, so `core.js` and `cube3.js` must work without the DOM. Some previews, Claude's included, forbid workers: `helper` in `src/app3.js` then runs the same job in the page. That is slower, so live Gear Cube video may stutter there.
 - Playwright is a dev dependency, used only by `tools/`.
 
 | Path | Contents |

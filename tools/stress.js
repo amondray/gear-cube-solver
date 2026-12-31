@@ -7,7 +7,7 @@ const [n=150,neg=60,seed=1]=process.argv.slice(2).map(Number);
   try{
     const out=await page.evaluate(async({n,neg,seed,lanes})=>{
       const M=buildModel(-1),w=270,h=360,jobs=Array.from({length:n+neg},(_,i)=>i),res={n,right:0,none:0,wrong:0,misreads:[],neg:{n:neg,fp:0}};
-      const look=(wk,px)=>new Promise((ok,no)=>{wk.onmessage=e=>ok(e.data);wk.onerror=e=>no(Error(e.message));wk.postMessage({sign:-1});wk.postMessage({px,w,h,token:0},[px.buffer])}); // sending sign first gives a fresh reader
+      const look=(wk,px)=>new Promise((ok,no)=>{wk.onmessage=e=>e.data!=='ready'&&ok(e.data);wk.onerror=e=>no(Error(e.message));wk.postMessage({sign:-1});wk.postMessage({px,w,h,token:0},[px.buffer])}); // sending sign first gives a fresh reader
       await Promise.all(Array.from({length:lanes},async()=>{const wk=new Worker(window.wkURL);
         while(jobs.length){const i=jobs.shift(),cube=i<n,r=Sim.rng(seed*100003+i),st=cube?{id:r()*M.T.length|0,g:r()*24|0}:null;
           const q=await look(wk,Sim.still(w,h,r,M,st).getImageData(0,0,w,h).data);

@@ -127,3 +127,4 @@ function quick(loc,ms=1200,enough=20){if(isSolved3(loc))return[];const T=quickTa
   return best}
 const WAYS=[['quick',loc=>{const ms=quick(loc);return ms.length?[{name:'Quick solve','why':'These turns are worked out by computer, so the cube looks mixed up until the last few.',ms}]:[]}],['layers',layers],['cfop',cfop]];
 const solve3=loc=>Object.fromEntries(WAYS.map(([k,f])=>[k,f(loc)]));
+function solveJob(){return q=>({job:q.job,ways:solve3(q.loc)})}
