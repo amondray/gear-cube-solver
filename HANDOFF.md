@@ -57,7 +57,7 @@ Compare against seed 1. The original tools were lost and rewritten, with differe
 4. Reduce wrong readings. Those in the seed 1 stress run differed only in edge pieces or gears, possibly where a protruding gear hides something. Combining readings over several frames may help.
 5. Support other colour schemes. `HEX` is fixed to the owner's cube.
 6. Add a way to correct a misread piece by hand. Photo mode only lets you move the outline.
-7. Choose hosting. The private GitHub repo is `amondray/gear-cube-solver`.
+7. Choose hosting. The GitHub repo is `amondray/gear-cube-solver`.
 8. Add the owner's photo as `test/fixtures/cube-photo.png`.
 
 ## Constraints
