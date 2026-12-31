@@ -1,33 +1,58 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Gear Cube solver</title>
-<meta name="claude:search" content="A camera solver for the 3x3 Gear Cube, the Rubik's-style puzzle with cog edges. Point a phone camera or a photo at three sides of the cube and an arrow is drawn over it showing which side to turn, until it is solved. Mint and blue, with an animated gear cube. Also known as a gear shift cube solver or caution cube solver.">
+<title>Cube solver</title>
+<meta name="claude:search" content="Solves two cubes: the 3x3 Gear Cube, the Rubik's-style puzzle with cog edges, and the classic 3x3x3, with a choice of a quick solve, layer by layer or CFOP. For the Gear Cube, point a phone camera or a photo at three sides of the cube and an arrow is drawn over it showing which side to turn, until it is solved. Mint and blue, with an animated gear cube. Also known as a gear shift cube solver or caution cube solver.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700&display=swap">
 <style>
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 body{margin:0;height:100vh;height:100dvh;display:flex;flex-direction:column;background:#1238b8;color:#fff;color-scheme:dark;font:16px/1.45 Rubik,system-ui,sans-serif;overflow:hidden}
-#stage{flex:1;min-height:0;position:relative;background:#bfdedd}
-canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
-#hint{position:absolute;left:16px;right:16px;top:14px;margin:auto;width:fit-content;max-width:calc(100% - 32px);background:#101426;color:#fff;padding:8px 14px;border-radius:8px;font-size:15px;text-align:center}
-#panel{padding:18px max(20px,calc(50% - 340px)) 20px}
+.view{flex:1;min-height:0;display:flex;flex-direction:column}
+.stage{flex:1;min-height:0;position:relative;background:#bfdedd}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.hint{position:absolute;left:16px;right:16px;top:14px;margin:auto;width:fit-content;max-width:calc(100% - 32px);background:#101426;color:#fff;padding:8px 14px;border-radius:8px;font-size:15px;text-align:center}
+.panel{padding:18px max(20px,calc(50% - 340px)) 20px}
 h1{font-size:clamp(26px,6.5vw,38px);line-height:1.08;font-weight:700;margin:0 0 6px;text-wrap:balance}
 p{margin:0 0 14px;max-width:62ch}
-#row{display:flex;flex-wrap:wrap;gap:10px}
+.row{display:flex;flex-wrap:wrap;gap:10px}
 button,label.b{font:500 16px Rubik,system-ui,sans-serif;min-height:48px;padding:12px 20px;border-radius:8px;border:2px solid #fff;background:transparent;color:#fff;cursor:pointer;display:inline-flex;align-items:center}
 .main{background:#fff!important;color:#1238b8!important}
 button:disabled{opacity:.45;cursor:default}
 button:focus-visible,label.b:focus-within{outline:3px solid #f3a9e8;outline-offset:2px}
 input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
-#bar{height:8px;border-radius:4px;background:#0a2580;margin:0 0 14px;overflow:hidden}#bar i{display:block;height:100%;background:#f3a9e8;width:0;transition:width .3s}
-@media(prefers-reduced-motion:reduce){#bar i{transition:none}}
-@media(min-width:900px) and (max-height:620px){#panel{padding-block:12px}}
+.bar{height:8px;border-radius:4px;background:#0a2580;margin:0 0 14px;overflow:hidden}.bar i{display:block;height:100%;background:#f3a9e8;width:0;transition:width .3s}
+@media(prefers-reduced-motion:reduce){.bar i{transition:none}}
+@media(min-width:900px) and (max-height:620px){.panel{padding-block:12px}}
+.page{display:block;overflow:auto;padding:24px max(20px,calc(50% - 440px)) 28px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:14px;margin:16px 0}
+.card{display:flex;flex-direction:column;align-items:stretch;padding:0;overflow:hidden;text-align:left;background:#fff;color:#101426}
+.card canvas{width:100%;height:190px;display:block}
+.card span{padding:12px 16px 16px;font-weight:400;font-size:15px}
+.card b{display:block;font-size:20px;font-weight:700;color:#1238b8;margin-bottom:2px}
+.card i{display:block;font-style:normal;font-weight:500;margin-top:6px}
+#pick .card canvas{height:clamp(160px,27vh,300px)}
+@media(max-width:560px){#ways .card{flex-direction:row}#ways .card canvas{width:120px;height:auto;min-height:130px;flex:none}}
+#enter{padding-inline:max(16px,calc(50% - 300px))}
+#net{display:grid;grid-template-columns:repeat(3,1fr) 3px repeat(3,1fr) 3px repeat(3,1fr) 3px repeat(3,1fr);grid-template-rows:repeat(3,auto) 3px repeat(3,auto) 3px repeat(3,auto);gap:2px;max-width:480px;margin:0 auto 14px}
+#net button{min-height:0;padding:0;aspect-ratio:1;border:0;border-radius:4px;background:#0a2580}
+#net button:disabled{opacity:1}
+#net .bad{outline:3px solid #f3a9e8;outline-offset:-1px}
+#inks{display:flex;gap:8px;max-width:480px;margin:0 auto 14px}
+#inks button{flex:1;padding:4px;justify-content:center;color:#101426;border:3px solid transparent;font-weight:700}
+#inks [aria-pressed=true]{border-color:#101426;outline:3px solid #fff}
 </style></head><body>
-<main id="stage"><canvas id="cv" role="img" aria-label="Gear cube with an arrow showing the next turn"></canvas><div id="hint" hidden></div></main>
-<section id="panel">
+<main class="view page" id="pick">
+<h1>Which cube do you want to solve?</h1><p>Choose the one that looks like yours.</p>
+<div class="cards">
+<button class="card" id="goGear"><canvas id="picGear" role="img" aria-label="A mixed-up Gear Cube, with cogs along its edges"></canvas><span><b>Gear Cube</b>Has cogs along its edges. Point your camera at it and follow the arrows.</span></button>
+<button class="card" id="go3"><canvas id="pic3" role="img" aria-label="A mixed-up 3x3x3 cube"></canvas><span><b>3x3x3 cube</b>The classic cube with nine stickers on each side. Choose from three ways to solve it.</span></button>
+</div></main>
+<main class="view" id="gear" hidden>
+<div id="stage" class="stage"><canvas id="cv" role="img" aria-label="Gear cube with an arrow showing the next turn"></canvas><div id="hint" class="hint" hidden></div></div>
+<section class="panel">
 <div aria-live="polite"><h1 id="title">Point your camera at your gear cube</h1><p id="text">Show a corner, so three sides are in view. An arrow appears on the side to turn, and moves on after each turn. No need to scan all six sides.</p></div>
-<div id="bar" hidden><i></i></div>
-<div id="row">
+<div id="bar" class="bar" hidden><i></i></div>
+<div class="row">
 <button id="cam" class="main">Start camera</button>
 <label class="b" id="photoL">Use a photo<input id="photo" type="file" accept="image/*"></label>
 <button id="next" class="main" hidden>Next turn</button>
@@ -35,15 +60,37 @@ input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
 <button id="back" hidden>Back</button>
 <button id="walk" hidden>Follow without camera</button>
 <button id="stop" hidden>Start over</button>
-</div></section>
+<button id="gearHome">All cubes</button>
+</div></section></main>
+<main class="view page" id="ways" hidden>
+<h1>How do you want to solve it?</h1><p id="waysText"></p>
+<div class="cards">
+<button class="card" id="w-quick"><canvas role="img" aria-label="A cube two turns from solved"></canvas><span><b>Quick solve</b>About 20 turns, worked out for you. The fewest turns, but not a method to learn.<i></i></span></button>
+<button class="card" id="w-layers"><canvas role="img" aria-label="A cube with its bottom two layers solved"></canvas><span><b>Layer by layer</b>The beginner's method: seven short stages you can learn by heart. Usually 100 to 160 turns.<i></i></span></button>
+<button class="card" id="w-cfop"><canvas role="img" aria-label="A cube with its cross and one pair solved"></canvas><span><b>CFOP</b>The method most speedcubers use: cross, pairs, then the last layer. Usually 45 to 65 turns.<i></i></span></button>
+</div><div class="row"><button id="recolour" hidden>Change the colours</button><button id="waysHome">All cubes</button></div></main>
+<main class="view page" id="enter" hidden>
+<div aria-live="polite"><h1 id="enterTitle"></h1><p id="enterText"></p></div>
+<div id="inks" role="group" aria-label="Colour to paint with"></div>
+<div id="net" role="group" aria-label="The six sides of your cube, unfolded"></div>
+<div class="row"><button id="solve3" class="main">Solve it</button><button id="scan">Scan with camera</button><button id="mix">Try a mixed-up example</button><button id="clear">Clear</button><button id="enterBack">Other ways</button></div></main>
+<main class="view" id="run" hidden>
+<div class="stage" id="stage3"><canvas id="cv3" role="img" aria-label="3x3x3 cube with an arrow showing the next turn"></canvas><div id="hint3" class="hint" hidden></div></div>
+<section class="panel"><div aria-live="polite"><h1 id="title3"></h1><p id="text3"></p></div>
+<div id="bar3" class="bar"><i></i></div>
+<div class="row"><button id="next3" class="main">Next turn</button><button id="back3">Back</button><button id="snap" class="main">Capture this side</button><button id="redo">Redo last side</button><button id="other3">Other ways</button><button id="scanStop">Stop scanning</button></div></section></main>
 <video id="vid" playsinline muted hidden></video>
 <script id="core">
 /*{{core.js}}*/
-
+</script>
+<script id="core3">
+/*{{cube3.js}}*/
 </script>
 <script>
 /*{{draw.js}}*/
-
+</script>
+<script>
+/*{{app3.js}}*/
 </script>
 <script>
 {
@@ -102,7 +149,7 @@ function outline(p,dots){const P=projector(p),v=pts||VERT.map(P);const E=[];VERT
 const demo={id:0,t:0,sol:[]};const newDemo=()=>{let i=Math.random()*model.T.length|0;while(model.D[i]<4||model.D[i]>7)i=Math.random()*model.T.length|0;demo.id=i};newDemo();
 const ease=t=>t<.5?2*t*t:1-2*(1-t)**2;
 let prev=performance.now(),sent=0;
-function frame(now){requestAnimationFrame(frame);const dt=Math.min(60,now-prev);prev=now;
+function frame(now){requestAnimationFrame(frame);const dt=Math.min(60,now-prev);prev=now;if(Cube3.frame(now,dt)||$('gear').hidden)return;
   if(mode==='demo'||mode==='walk'){c.fillStyle='#bfdedd';c.fillRect(0,0,W,H);const p=guide();p[2]=Math.min(W,H)*.29;const P=projector(p);
     // table edge: one flat lilac field under the cube
     c.fillStyle='#c9a3dc';c.beginPath();c.moveTo(0,H*.66);c.lineTo(W,H*.52);c.lineTo(W,H);c.lineTo(0,H);c.fill();
@@ -143,5 +190,14 @@ cv.onpointerdown=e=>{if(mode!=='photo'||state||!pose||busy)return;const[x,y]=xy(
 cv.onpointermove=e=>{if(drag<0||!pts)return;const[x,y]=xy(e);pts[drag]=[x,y,0]};
 cv.onpointerup=cv.onpointercancel=()=>{if(drag<0)return;drag=-1;if(pts)pose=fitPose(pose,pts)};
 show(['cam','photoL']);
+// ---------- Menu ----------
+// The address says which cube is open, so the browser's back button returns to the menu
+let menuId=0;for(const m of[1,0,2,0,1])menuId=model.move(menuId,m);
+const menuModel=model; // the learned gear direction can replace the model, and its numbering with it
+function menuPics(){still($('picGear'),'#bfdedd',(x,P)=>drawCube(x,P,menuModel,{id:menuId,g:0}));still($('pic3'),'#c9a3dc',(x,P)=>draw3(x,P,Cube3.sample))}
+function route(){const at={'#gear':'gear','#3x3x3':'c3'}[location.hash]||'pick';$('stop').onclick();$('pick').hidden=at!=='pick';$('gear').hidden=at!=='gear';Cube3.show(at==='c3');if(at==='pick')menuPics()}
+const goTo=h=>{location.hash=h};
+$('goGear').onclick=()=>goTo('#gear');$('go3').onclick=()=>goTo('#3x3x3');for(const i of['gearHome','waysHome'])$(i).onclick=()=>goTo('');
+addEventListener('hashchange',route);new ResizeObserver(()=>{if(!$('pick').hidden)menuPics()}).observe($('pick'));route();
 }
 </script></body></html>

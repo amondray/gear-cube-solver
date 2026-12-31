@@ -1,9 +1,11 @@
-# Gear Cube solver: handoff
+# Cube solver: handoff
 
 ## Summary
 A browser app that solves a 3x3 Gear Cube. The user points a phone camera at a corner of the cube (three sides showing) and an arrow over the live video shows which side to turn. It re-reads the cube after each turn until it is solved. A photo mode does the same from one still image, then steps through the solution on a drawn cube.
 
 Hosted copy (private to the owner): https://claude.ai/artifact/4wcyTjpyiPS2mKKDVMW8ub
+
+The app opens on a menu with pictures of two cubes: the Gear Cube above, and the classic 3x3x3. The 3x3x3 offers three ways to solve it (quick, layer by layer, CFOP). The user paints or scans the six sides, then steps through the turns on a drawn cube. The hosted copy above predates the menu.
 
 ## Stack and architecture
 - Plain HTML, CSS and JavaScript. No framework or runtime dependencies; Google Fonts (Rubik) is optional.
@@ -14,11 +16,15 @@ Hosted copy (private to the owner): https://claude.ai/artifact/4wcyTjpyiPS2mKKDV
 | Path | Contents |
 | --- | --- |
 | `src/core.js` | `buildModel(sign)`: positions, distances, `move`, `solve`. `Reader`: `locate`, `track`, `full`, `seams`, `adapt`. Also `HEX` colours and the geometry |
-| `src/draw.js` | `drawCube`, `drawArrow`, `fitPose` |
-| `src/app.html` | Markup, styles, the worker, and the demo, camera, photo and walk-through modes |
+| `src/cube3.js` | 3x3x3: `readColours` (checks a cube is possible), `quick`, `layers`, `cfop`, `solve3`, and `alg`, which turns standard notation into side turns |
+| `src/draw.js` | `drawCube`, `drawArrow`, `fitPose`; for the 3x3x3 `draw3`, `arrow3`, `INK`; `still` for the card pictures |
+| `src/app3.js` | 3x3x3 screens: ways, colour entry, camera scan, steps |
+| `src/app.html` | Markup, styles, the menu (`#gear` and `#3x3x3` in the address), and the Gear Cube worker, demo, camera, photo and walk-through modes |
 | `build.py` | Writes `index.html` |
 | `index.html` | Build output, committed so it can be hosted as is |
-| `test/model.test.js` | Solver tests |
+| `test/model.test.js` | Gear Cube solver tests |
+| `test/cube3.test.js`, `test/quick.test.js` | 3x3x3 tests; `test/cube3.js` is shared by both |
+| `tools/cube3-e2e.js` | Works through the 3x3x3 screens, turning a separate cube only as the page's words say |
 | `test/fixtures/cube-photo.png` | Owner's cube photo, 270x360. **Missing from the repo**, so `npm run test:photo` needs a path for now |
 | `tools/photo-e2e.js` | Reads a photo through the built page |
 | `tools/camera-e2e.js` | Replaces the camera with a simulated cube, turned only as the page says. Runs once for each gear direction |
@@ -33,6 +39,13 @@ Hosted copy (private to the owner): https://claude.ai/artifact/4wcyTjpyiPS2mKKDV
 - **Reading is matching, not sticker-by-sticker.** The reader scores legal positions against sampled colours and keeps the best.
 - **A reading is accepted when** `mean < .4`, `margin > .25` and `seams > .4`. The seam check rejects backgrounds. Live mode also needs three matching readings in a row.
 - **Gear direction (`sign`) was derived from the gearing, not observed.** If a real turn matches the opposite direction, `commit()` in `src/app.html` switches it and saves it as `gearSign` in localStorage.
+
+### 3x3x3
+- **One hold throughout.** Yellow on top, green in front, white on the bottom. Standard colours only.
+- **Quick solve** is Kociemba's two-phase search. It stops at 20 turns, or with the best found after 1.2 seconds, so it is short but not always the shortest.
+- **Layer by layer** uses only sequences a beginner would learn. Usually 100 to 160 turns, 134 on average.
+- **CFOP** uses 57 OLL and 21 PLL sequences. Usually 45 to 65 turns, 57 on average. Tests show one sequence is enough for every pattern. Middle-slice and whole-cube turns are rewritten as side turns, so the cube never has to be re-held.
+- **The scan compares stickers with the six centres** in the same light and gives each colour exactly nine. The user always checks the result before solving.
 
 ## Status
 Working:
@@ -58,7 +71,8 @@ Compare against seed 1. The original tools were lost and rewritten, with differe
 5. Support other colour schemes. `HEX` is fixed to the owner's cube.
 6. Add a way to correct a misread piece by hand. Photo mode only lets you move the outline.
 7. Choose hosting. The GitHub repo is `amondray/gear-cube-solver`.
-8. Add the owner's photo as `test/fixtures/cube-photo.png`.
+8. Try the 3x3x3 camera scan on a real cube. It has only read simulated video. Red against orange in warm light, and a logo on the white centre, are the likeliest problems.
+9. Add the owner's photo as `test/fixtures/cube-photo.png`.
 
 ## Constraints
 - Camera access needs `https://` or `localhost`. Opening `index.html` from another device over plain `http://` will not work.

@@ -1,33 +1,58 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Gear Cube solver</title>
-<meta name="claude:search" content="A camera solver for the 3x3 Gear Cube, the Rubik's-style puzzle with cog edges. Point a phone camera or a photo at three sides of the cube and an arrow is drawn over it showing which side to turn, until it is solved. Mint and blue, with an animated gear cube. Also known as a gear shift cube solver or caution cube solver.">
+<title>Cube solver</title>
+<meta name="claude:search" content="Solves two cubes: the 3x3 Gear Cube, the Rubik's-style puzzle with cog edges, and the classic 3x3x3, with a choice of a quick solve, layer by layer or CFOP. For the Gear Cube, point a phone camera or a photo at three sides of the cube and an arrow is drawn over it showing which side to turn, until it is solved. Mint and blue, with an animated gear cube. Also known as a gear shift cube solver or caution cube solver.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700&display=swap">
 <style>
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 body{margin:0;height:100vh;height:100dvh;display:flex;flex-direction:column;background:#1238b8;color:#fff;color-scheme:dark;font:16px/1.45 Rubik,system-ui,sans-serif;overflow:hidden}
-#stage{flex:1;min-height:0;position:relative;background:#bfdedd}
-canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
-#hint{position:absolute;left:16px;right:16px;top:14px;margin:auto;width:fit-content;max-width:calc(100% - 32px);background:#101426;color:#fff;padding:8px 14px;border-radius:8px;font-size:15px;text-align:center}
-#panel{padding:18px max(20px,calc(50% - 340px)) 20px}
+.view{flex:1;min-height:0;display:flex;flex-direction:column}
+.stage{flex:1;min-height:0;position:relative;background:#bfdedd}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.hint{position:absolute;left:16px;right:16px;top:14px;margin:auto;width:fit-content;max-width:calc(100% - 32px);background:#101426;color:#fff;padding:8px 14px;border-radius:8px;font-size:15px;text-align:center}
+.panel{padding:18px max(20px,calc(50% - 340px)) 20px}
 h1{font-size:clamp(26px,6.5vw,38px);line-height:1.08;font-weight:700;margin:0 0 6px;text-wrap:balance}
 p{margin:0 0 14px;max-width:62ch}
-#row{display:flex;flex-wrap:wrap;gap:10px}
+.row{display:flex;flex-wrap:wrap;gap:10px}
 button,label.b{font:500 16px Rubik,system-ui,sans-serif;min-height:48px;padding:12px 20px;border-radius:8px;border:2px solid #fff;background:transparent;color:#fff;cursor:pointer;display:inline-flex;align-items:center}
 .main{background:#fff!important;color:#1238b8!important}
 button:disabled{opacity:.45;cursor:default}
 button:focus-visible,label.b:focus-within{outline:3px solid #f3a9e8;outline-offset:2px}
 input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
-#bar{height:8px;border-radius:4px;background:#0a2580;margin:0 0 14px;overflow:hidden}#bar i{display:block;height:100%;background:#f3a9e8;width:0;transition:width .3s}
-@media(prefers-reduced-motion:reduce){#bar i{transition:none}}
-@media(min-width:900px) and (max-height:620px){#panel{padding-block:12px}}
+.bar{height:8px;border-radius:4px;background:#0a2580;margin:0 0 14px;overflow:hidden}.bar i{display:block;height:100%;background:#f3a9e8;width:0;transition:width .3s}
+@media(prefers-reduced-motion:reduce){.bar i{transition:none}}
+@media(min-width:900px) and (max-height:620px){.panel{padding-block:12px}}
+.page{display:block;overflow:auto;padding:24px max(20px,calc(50% - 440px)) 28px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:14px;margin:16px 0}
+.card{display:flex;flex-direction:column;align-items:stretch;padding:0;overflow:hidden;text-align:left;background:#fff;color:#101426}
+.card canvas{width:100%;height:190px;display:block}
+.card span{padding:12px 16px 16px;font-weight:400;font-size:15px}
+.card b{display:block;font-size:20px;font-weight:700;color:#1238b8;margin-bottom:2px}
+.card i{display:block;font-style:normal;font-weight:500;margin-top:6px}
+#pick .card canvas{height:clamp(160px,27vh,300px)}
+@media(max-width:560px){#ways .card{flex-direction:row}#ways .card canvas{width:120px;height:auto;min-height:130px;flex:none}}
+#enter{padding-inline:max(16px,calc(50% - 300px))}
+#net{display:grid;grid-template-columns:repeat(3,1fr) 3px repeat(3,1fr) 3px repeat(3,1fr) 3px repeat(3,1fr);grid-template-rows:repeat(3,auto) 3px repeat(3,auto) 3px repeat(3,auto);gap:2px;max-width:480px;margin:0 auto 14px}
+#net button{min-height:0;padding:0;aspect-ratio:1;border:0;border-radius:4px;background:#0a2580}
+#net button:disabled{opacity:1}
+#net .bad{outline:3px solid #f3a9e8;outline-offset:-1px}
+#inks{display:flex;gap:8px;max-width:480px;margin:0 auto 14px}
+#inks button{flex:1;padding:4px;justify-content:center;color:#101426;border:3px solid transparent;font-weight:700}
+#inks [aria-pressed=true]{border-color:#101426;outline:3px solid #fff}
 </style></head><body>
-<main id="stage"><canvas id="cv" role="img" aria-label="Gear cube with an arrow showing the next turn"></canvas><div id="hint" hidden></div></main>
-<section id="panel">
+<main class="view page" id="pick">
+<h1>Which cube do you want to solve?</h1><p>Choose the one that looks like yours.</p>
+<div class="cards">
+<button class="card" id="goGear"><canvas id="picGear" role="img" aria-label="A mixed-up Gear Cube, with cogs along its edges"></canvas><span><b>Gear Cube</b>Has cogs along its edges. Point your camera at it and follow the arrows.</span></button>
+<button class="card" id="go3"><canvas id="pic3" role="img" aria-label="A mixed-up 3x3x3 cube"></canvas><span><b>3x3x3 cube</b>The classic cube with nine stickers on each side. Choose from three ways to solve it.</span></button>
+</div></main>
+<main class="view" id="gear" hidden>
+<div id="stage" class="stage"><canvas id="cv" role="img" aria-label="Gear cube with an arrow showing the next turn"></canvas><div id="hint" class="hint" hidden></div></div>
+<section class="panel">
 <div aria-live="polite"><h1 id="title">Point your camera at your gear cube</h1><p id="text">Show a corner, so three sides are in view. An arrow appears on the side to turn, and moves on after each turn. No need to scan all six sides.</p></div>
-<div id="bar" hidden><i></i></div>
-<div id="row">
+<div id="bar" class="bar" hidden><i></i></div>
+<div class="row">
 <button id="cam" class="main">Start camera</button>
 <label class="b" id="photoL">Use a photo<input id="photo" type="file" accept="image/*"></label>
 <button id="next" class="main" hidden>Next turn</button>
@@ -35,7 +60,25 @@ input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
 <button id="back" hidden>Back</button>
 <button id="walk" hidden>Follow without camera</button>
 <button id="stop" hidden>Start over</button>
-</div></section>
+<button id="gearHome">All cubes</button>
+</div></section></main>
+<main class="view page" id="ways" hidden>
+<h1>How do you want to solve it?</h1><p id="waysText"></p>
+<div class="cards">
+<button class="card" id="w-quick"><canvas role="img" aria-label="A cube two turns from solved"></canvas><span><b>Quick solve</b>About 20 turns, worked out for you. The fewest turns, but not a method to learn.<i></i></span></button>
+<button class="card" id="w-layers"><canvas role="img" aria-label="A cube with its bottom two layers solved"></canvas><span><b>Layer by layer</b>The beginner's method: seven short stages you can learn by heart. Usually 100 to 160 turns.<i></i></span></button>
+<button class="card" id="w-cfop"><canvas role="img" aria-label="A cube with its cross and one pair solved"></canvas><span><b>CFOP</b>The method most speedcubers use: cross, pairs, then the last layer. Usually 45 to 65 turns.<i></i></span></button>
+</div><div class="row"><button id="recolour" hidden>Change the colours</button><button id="waysHome">All cubes</button></div></main>
+<main class="view page" id="enter" hidden>
+<div aria-live="polite"><h1 id="enterTitle"></h1><p id="enterText"></p></div>
+<div id="inks" role="group" aria-label="Colour to paint with"></div>
+<div id="net" role="group" aria-label="The six sides of your cube, unfolded"></div>
+<div class="row"><button id="solve3" class="main">Solve it</button><button id="scan">Scan with camera</button><button id="mix">Try a mixed-up example</button><button id="clear">Clear</button><button id="enterBack">Other ways</button></div></main>
+<main class="view" id="run" hidden>
+<div class="stage" id="stage3"><canvas id="cv3" role="img" aria-label="3x3x3 cube with an arrow showing the next turn"></canvas><div id="hint3" class="hint" hidden></div></div>
+<section class="panel"><div aria-live="polite"><h1 id="title3"></h1><p id="text3"></p></div>
+<div id="bar3" class="bar"><i></i></div>
+<div class="row"><button id="next3" class="main">Next turn</button><button id="back3">Back</button><button id="snap" class="main">Capture this side</button><button id="redo">Redo last side</button><button id="other3">Other ways</button><button id="scanStop">Stop scanning</button></div></section></main>
 <video id="vid" playsinline muted hidden></video>
 <script id="core">
 // ---------- Gear cube model ----------
@@ -170,7 +213,137 @@ class Reader{
   adapt(r,rate=.4){const P=projector(r.pose),S=HEX.map(()=>[]);for(const[v,c]of this.expect(r)){const[x,y]=P(v),o=((y|0)*this.w+(x|0))*3,l=[this.L[o]||0,this.L[o+1]||0,this.L[o+2]||0];if(cdist(l,this.refs[c])<.7)S[c].push(l)}
     this.refs=this.refs.map((q,c)=>{const l=S[c];if(l.length<5)return q;return q.map((x,i)=>{const a=l.map(z=>z[i]).sort((m,n)=>m-n)[l.length>>1],b=x*(1-rate)+a*rate,z=BASE_REFS[0][c][i],lim=i?.035:.2;return Math.max(z-lim,Math.min(z+lim,b))})})}
 }
-
+</script>
+<script id="core3">
+// ---------- 3x3x3 cube model and solvers ----------
+// Uses N6, cw, cwId, add, mul and dot from core.js. No DOM: it also runs in a worker.
+// Sides 0..5 = U R F D L B, nine stickers each, numbered as a net reads: rows down, then across.
+// Held with yellow on top and green in front, so white is on the bottom.
+// A cube is `loc`: loc[sticker] = where that sticker is now. A move m is side*3 + (0 quarter, 1 half, 2 quarter back).
+const NET=[[[1,0,0],[0,0,1]],[[0,0,-1],[0,-1,0]],[[1,0,0],[0,-1,0]],[[1,0,0],[0,0,-1]],[[0,0,1],[0,-1,0]],[[-1,0,0],[0,-1,0]]]; // each side's "across" and "down"
+const SPOT=[];N6.forEach((n,f)=>{for(let i=0;i<9;i++)SPOT.push(add(mul(n,3),add(mul(NET[f][0],2*(i%3-1)),mul(NET[f][1],2*((i/3|0)-1)))))}); // sticker centres, on a cube from -3 to 3
+const spotAt=new Map(SPOT.map((p,i)=>[p.join(),i])),noNeg=v=>v.map(x=>x||0);
+const TO=[];for(let f=0;f<6;f++)for(let q=1;q<4;q++)TO.push(SPOT.map((p,i)=>dot(p,N6[f])>1?spotAt.get(noNeg(cw(p,f,q)).join()):i));
+const HOME=SPOT.map((_,i)=>i),sideOf=i=>i/9|0;
+const turn3=(loc,m)=>loc.map(x=>TO[m][x]),run3=(loc,ms)=>ms.reduce(turn3,loc),undo3=ms=>ms.slice().reverse().map(m=>m-m%3+2-m%3);
+const isSolved3=loc=>loc.every((x,i)=>x===i);
+const coloursOf=loc=>{const o=[];loc.forEach((x,i)=>o[x]=sideOf(i));return o};
+// stickers of each corner (clockwise from the top or bottom one) and edge
+const C3=[[8,9,20],[6,18,38],[0,36,47],[2,45,11],[29,26,15],[27,44,24],[33,53,42],[35,17,51]];
+const E3=[[5,10],[7,19],[3,37],[1,46],[32,16],[28,25],[30,43],[34,52],[23,12],[21,41],[50,39],[48,14]];
+const permOdd=p=>{let n=0;for(let i=0;i<p.length;i++)for(let j=0;j<i;j++)if(p[j]>p[i])n++;return n&1};
+// Which piece is in each place, and how it is twisted
+function pieces3(loc){const at=[];loc.forEach((x,i)=>at[x]=i);const cp=[],co=[],ep=[],eo=[];
+  C3.forEach((c,i)=>{const k=c.findIndex(x=>sideOf(at[x])%3===0);co[i]=k;cp[i]=C3.findIndex(d=>d[0]===at[c[k]])});
+  E3.forEach((e,i)=>{const j=E3.findIndex(d=>d.includes(at[e[0]]));ep[i]=j;eo[i]=E3[j][0]===at[e[0]]?0:1});return{cp,co,ep,eo}}
+// 54 colours (0-5, by side; -1 = blank) -> {loc} or {err}
+function readColours(col){
+  if(col.some(c=>c<0))return{err:'blank'};
+  const n=[0,0,0,0,0,0];for(const c of col)n[c]++;const over=n.findIndex(x=>x>9);if(over>=0)return{err:'count',colour:over,n:n[over]};
+  const loc=[4,13,22,31,40,49].reduce((o,x)=>(o[x]=x,o),[]),seen=new Set();
+  for(const[P,s]of[[C3,3],[E3,2]])for(const c of P){let hit=null;
+    for(let j=0;j<P.length&&!hit;j++)for(let k=0;k<s;k++)if(P[j].every((x,z)=>sideOf(x)===col[c[(k+z)%s]])){hit=[j,k];break}
+    if(!hit||seen.has(s*20+hit[0]))return{err:'piece',at:c};seen.add(s*20+hit[0]);P[hit[0]].forEach((x,z)=>loc[x]=c[(hit[1]+z)%s])}
+  const{cp,co,ep,eo}=pieces3(loc),sum=a=>a.reduce((x,y)=>x+y,0);
+  if(sum(co)%3)return{err:'corner'};if(sum(eo)%2)return{err:'edge'};if(permOdd(cp)!==permOdd(ep))return{err:'swap'};
+  return{loc}}
+// Joins repeated turns of a side, also across a turn of the opposite side
+function tidy(ms){const o=[];for(const m of ms){const f=m/3|0;let i=o.length-1;if(i>0&&(o[i]/3|0)===(f+3)%6)i--;
+    if(i>=0&&(o[i]/3|0)===f){const q=(o[i]%3+m%3+2)%4;if(q)o[i]=f*3+q-1;else o.splice(i,1)}else o.push(m)}
+  return o.length<ms.length?tidy(o):o}
+// Standard notation -> plain side turns with the cube held still. Wide and middle turns become outer turns plus a
+// change of which side each later letter means.
+function alg(s){let see=[0,1,2,3,4,5];const o=[],spin=(ax,q)=>{const n=[];see.forEach((f,i)=>n[cwId(i,ax,q)]=f);see=n},put=(f,q)=>o.push(see[f]*3+((q%4)+4)%4-1);
+  for(const t of s.split(' ')){const q=t.endsWith("'")?-1:t.endsWith('2')?2:1,c=t[0],i='URFDLB'.indexOf(c),w='urfdlb'.indexOf(c),r='yxz'.indexOf(c);
+    if(i>=0)put(i,q);else if(w>=0){put((w+3)%6,q);spin(w,q)}else if(r>=0)spin(r,q);
+    else{const[a,b]={M:[4,1],E:[3,0],S:[2,5]}[c];put(a,-q);put(b,q);spin(a,q)}}
+  return tidy(o)}
+const around=(ms,k)=>ms.map(m=>cwId(m/3|0,0,k)*3+m%3); // the same turns from another side of the cube
+const macro=ms=>({ms,to:HOME.map(x=>ms.reduce((y,m)=>TO[m][y],x)),cost:ms.length});
+const AUF=[0,1,2].map(m=>macro([m]));
+// Cheapest way to bring the tracked stickers to a goal using only the given sequences
+function seek(loc,track,macros,goal,key=t=>t.join()){
+  const start=track.map(h=>loc[h]),best=new Map([[key(start),0]]),Q=[[{t:start,ms:[]}]];
+  for(let c=0;c<Q.length;c++)for(const n of Q[c]||[]){if(best.get(key(n.t))<c)continue;if(goal(n.t))return{ms:n.ms,cost:c};
+    for(const m of macros){const t=n.t.map(x=>m.to[x]),k=key(t),d=c+m.cost;if(!(best.get(k)<=d)){best.set(k,d);(Q[d]||(Q[d]=[])).push({t,ms:n.ms.concat(m.ms)})}}}
+  return null}
+const homeGoal=track=>t=>t.every((x,i)=>x===track[i]);
+// ----- Shared by both step-by-step ways -----
+// Slot k is reached by going clockwise round the cube from front right: FR, FL, BL, BR
+const SLOT_C=[29,27,33,35],SLOT_E=[23,41,50,14]; // one sticker of the corner and edge that belong in each slot
+const CROSS=[28,32,34,30],ALL18=TO.map((_,m)=>macro([m]));
+let crossD=null;
+function crossTable(){if(crossD)return crossD;const D=crossD=new Int8Array(54**4).fill(-1),k0=CROSS.reduce((a,x)=>a*54+x,0);let L=[k0];D[k0]=0;
+  for(let d=1;L.length;d++){const N=[];for(const k of L){const d0=k%54,c=(k/54|0)%54,b=(k/2916|0)%54,a=k/157464|0;for(const T of TO){const j=((T[a]*54+T[b])*54+T[c])*54+T[d0];if(D[j]<0){D[j]=d;N.push(j)}}}L=N}return D}
+function crossMoves(loc){const D=crossTable(),o=[],d=l=>D[CROSS.reduce((a,x)=>a*54+l[x],0)];while(d(loc)){const m=TO.findIndex((_,m)=>d(turn3(loc,m))<d(loc));o.push(m);loc=turn3(loc,m)}return o}
+// Fills the four slots, always taking the cheapest one next. Only open slots may be disturbed.
+function fillSlots(loc,track,macrosFor,each){let open=[0,1,2,3];const parts=[];
+  while(open.length){const M=[...AUF,...open.flatMap(macrosFor)];let b=null;for(const s of open){const t=track(s),r=seek(loc,t,M,homeGoal(t));if(!b||r.cost<b.cost)b={...r,s}}
+    const ms=tidy(b.ms);loc=run3(loc,ms);open=open.filter(s=>s!==b.s);parts.push(ms);each?.(ms,b.s)}
+  return[loc,parts]}
+const TOP_E=[7,3,1,5],TOP_C=[8,6,0,2],onTop=t=>t.every(x=>x<9),sorted=t=>t.slice().sort((a,b)=>a-b).join();
+// ----- Layer by layer -----
+const L_CORNER=alg("R U R' U'"),L_RIGHT=alg("U R U' R' U' F' U F"),L_LEFT=around(alg("U' L' U L U F U' F'"),3);
+const L_CROSS=[...AUF,macro(alg("F R U R' U' F'"))],L_EDGES=[...AUF,macro(alg("R U R' U R U2 R'"))],L_PLACE=[0,1,2,3].map(k=>macro(around(alg("U R U' L' U R' U' L"),k)));
+function layers(loc){const out=[],go=(name,why,ms)=>{ms=tidy(ms);loc=run3(loc,ms);if(ms.length)out.push({name,why,ms})};
+  let ms=[],l=loc;for(let n=1;n<4;n++){const t=CROSS.slice(0,n),r=seek(l,t,ALL18,homeGoal(t)).ms;ms.push(...r);l=run3(l,r)}
+  go('White cross','Put the four white edges around the white centre, each matching the side it touches.',[...ms,...crossMoves(l)]);
+  go('White corners','Bring each white corner above its place, then repeat the same four turns until it drops in.',fillSlots(loc,s=>[SLOT_C[s]],s=>[macro(around(L_CORNER,s))])[1].flat());
+  go('Middle layer','Line up each edge that has no yellow with its side, then send it down to the left or right.',fillSlots(loc,s=>[SLOT_E[s]],s=>[macro(around(L_RIGHT,s)),macro(around(L_LEFT,s))])[1].flat());
+  go('Yellow cross','One short sequence, repeated until the yellow edges make a cross.',seek(loc,TOP_E,L_CROSS,onTop,sorted).ms);
+  go('Yellow edges','Move the yellow edges round until each one matches its side.',seek(loc,TOP_E,L_EDGES,homeGoal(TOP_E)).ms);
+  go('Place yellow corners','Swap three corners at a time until each is in its place. They may still be twisted.',seek(loc,TOP_C,L_PLACE,t=>t.every((x,i)=>C3[i].includes(x)),t=>t.map(x=>C3.findIndex(c=>c.includes(x))).join()).ms);
+  // The bottom looks scrambled part way through. It comes right once the last corner is done.
+  ms=[];l=loc;for(let i=0;i<4;i++){while(sideOf(l.indexOf(8))){const t=alg("R' D' R D R' D' R D");ms.push(...t);l=run3(l,t)}ms.push(0);l=turn3(l,0)}
+  go('Twist yellow corners','Twist each corner until yellow is on top, turning only the top to reach the next. The lower layers look scrambled until the end.',ms);
+  return out}
+// ----- CFOP -----
+const F2L=["R U R'","R U' R'","R U2 R'","F' U F","F' U' F","F' U2 F"].map(alg);
+const OLL=`R U2 R2 F R F' U2 R' F R F'|F R U R' U' F' f R U R' U' f'|f R U R' U' f' U' F R U R' U' F'|f R U R' U' f' U F R U R' U' F'|r' U2 R U R' U r|r U2 R' U' R U' r'|r U R' U R U2 r'|r' U' R U' R' U2 r|R U R' U' R' F R2 U R' U' F'|R U R' U R' F R F' R U2 R'|r U R' U R' F R F' R U2 r'|M' R' U' R U' R' U2 R U' M|F U R U' R2 F' R U R U' R'|R' F R U R' F' R F U' F'|r' U' r R' U' R U r' U r|r U r' R U R' U' r U' r'|R U R' U R' F R F' U2 R' F R F'|r U R' U R U2 r2 U' R U' R' U2 r|M U R U R' U' M' R' F R F'|M U R U R' U' M2 U R U' r'|R U2 R' U' R U R' U' R U' R'|R U2 R2 U' R2 U' R2 U2 R|R2 D R' U2 R D' R' U2 R'|r U R' U' r' F R F'|F' r U R' U' r' F R|R U2 R' U' R U' R'|R U R' U R U2 R'|r U R' U' M U R U' R'|R U R' U' R U' R' F' U' F R U R'|F R' F R2 U' R' U' R U R' F2|R' U' F U R U' R' F' R|L U F' U' L' U L F L'|R U R' U' R' F R F'|R U R2 U' R' F R U R U' F'|R U2 R2 F R F' R U2 R'|L' U' L U' L' U L U L F' L' F|F R' F' R U R U' R'|R U R' U R U' R' U' R' F R F'|L F' L' U' L U F U' L'|R' F R U R' U' F' U R|R U R' U R U2 R' F R U R' U' F'|R' U' R U' R' U2 R F R U R' U' F'|F' U' L' U L F|F U R U' R' F'|F R U R' U' F'|R' U' R' F R F' U R|R' U' R' F R F' R' F R F' U R|F R U R' U' R U R' U' F'|r U' r2 U r2 U r2 U' r|r' U r2 U' r2 U' r2 U r'|f R U R' U' R U R' U' f'|R U R' U R U' B U' B' R'|r' U' R U' R' U R U' R' U2 r|r U R' U R U' R' U R U2 r'|R' F R U R U' R2 F' R2 U' R' U R U R'|r' U' r U' R' U R U' R' U R r' U r|R U R' U' M' U R U' r'`.split('|').map(alg);
+const PLL=`x R' U R' D2 R U' R' D2 R2|x R2 D2 R U R' D2 R U' R|x' R U' R' D R U R' D' R U R' D R U' R' D'|R' U' F' R U R' U' R' F R2 U' R' U' R U R' U R|R2 U R' U R' U' R U' R2 D U' R' U R D'|R' U' R U D' R2 U R' U R U' R U' R2 D|R2 U' R U' R U R' U R2 D' U R U' R' D|R U R' U' D R2 U' R U' R' U R' U R2 D'|M2 U M2 U2 M2 U M2|R' U L' U2 R U' R' U2 R L|R U R' F' R U R' U' R' F R2 U' R'|R U R' U R U R' F' R U R' U' R' F R2 U' R' U2 R U' R'|R' U R U' R' F' U' F R U R' F R' F' R U' R|R U' R' U' R U R D R' U' R D' R' U2 R'|R2 F R U R U' R' F' R U2 R' U2 R|R U R' U' R' F R2 U' R' U' R U R' F'|M2 U M U2 M' U M2|M2 U' M U2 M' U' M2|R' U R' U' y R' F' R2 U' R' U R' F R F|F R U' R' U' R U R' F' R U R' U' R' F R F'|M' U M2 U M2 U M' U2 M2`.split('|').map(alg);
+// The extra cost makes one long sequence win over two short ones, as a person would do it
+const oneOf=l=>[...AUF,...l.map(ms=>({...macro(ms),cost:ms.length+60}))],OLL_M=oneOf(OLL),PLL_M=oneOf(PLL),TOP=[...TOP_E,...TOP_C];
+const PAIR=['front right','front left','back left','back right'];
+function cfop(loc){const out=[],go=(name,why,ms)=>{ms=tidy(ms);loc=run3(loc,ms);if(ms.length)out.push({name,why,ms})};
+  go('Cross','Solve the four white edges on the bottom in as few turns as possible.',crossMoves(loc));
+  let l=loc;fillSlots(loc,s=>[SLOT_C[s],SLOT_E[s]],s=>F2L.map(a=>macro(around(a,s))),(ms,s)=>go(`First two layers: ${PAIR[s]}`,'Pair a white corner with its matching edge, then drop both in together.',ms));
+  go('Yellow face (OLL)','One memorised sequence turns the whole top yellow. There are 57 to learn.',seek(loc,TOP,OLL_M,onTop,sorted).ms);
+  go('Last layer (PLL)','One memorised sequence moves the top pieces home. There are 21 to learn.',seek(loc,TOP,PLL_M,homeGoal(TOP)).ms);
+  return out}
+// ----- Quick solve: Kociemba's two-phase search -----
+// Phase 1 reaches a cube solvable with U, D and half turns of the other sides; phase 2 finishes it with only those.
+let QT=null;
+function quickTables(){if(QT)return QT;
+  const F=TO.map((_,m)=>pieces3(turn3(HOME,m))),fact=[1,1,2,6,24,120,720,5040,40320],cnk=(n,k)=>n<k?0:fact4(n,k),fact4=(n,k)=>{let r=1;for(let i=0;i<k;i++)r=r*(n-i)/(i+1);return r};
+  const rank=p=>{let r=0;for(let i=0;i<p.length;i++){let c=0;for(let j=i+1;j<p.length;j++)if(p[j]<p[i])c++;r=r*(p.length-i)+c}return r};
+  const unrank=(r,n)=>{const d=[],l=[...Array(n).keys()];for(let i=1;i<=n;i++){d.unshift(r%i);r=r/i|0}return d.map(x=>l.splice(x,1)[0])};
+  const ori=(v,b)=>{let r=0;for(let i=0;i<v.length-1;i++)r=r*b+v[i];return r},unori=(r,b,n)=>{const v=Array(n);let s=0;for(let i=n-2;i>=0;i--){v[i]=r%b;s+=v[i];r=r/b|0}v[n-1]=(b-s%b)%b;return v};
+  const slice=ep=>{let r=0,k=0;for(let i=0;i<12;i++)if(ep[i]>7)r+=cnk(i,++k);return r};
+  const unslice=r=>{const v=Array(12).fill(0);let k=4;for(let i=11;i>=0&&k;i--)if(cnk(i,k)<=r){r-=cnk(i,k--);v[i]=8}return v};
+  const table=(n,ms,step)=>{const t=new Uint16Array(n*18);for(let i=0;i<n;i++)for(const m of ms)t[i*18+m]=step(i,F[m]);return t},A=[...Array(18).keys()],P2=[0,1,2,4,7,9,10,11,13,16];
+  const move={twist:table(2187,A,(i,b)=>{const a=unori(i,3,8);return ori(b.cp.map((x,j)=>(a[x]+b.co[j])%3),3)}),flip:table(2048,A,(i,b)=>{const a=unori(i,2,12);return ori(b.ep.map((x,j)=>a[x]^b.eo[j]),2)}),
+    slice:table(495,A,(i,b)=>{const a=unslice(i);return slice(b.ep.map(x=>a[x]))}),
+    cp:table(40320,P2,(i,b)=>{const a=unrank(i,8);return rank(b.cp.map(x=>a[x]))}),ep:table(40320,P2,(i,b)=>{const a=unrank(i,8);return rank(b.ep.slice(0,8).map(x=>a[x]))}),sp:table(24,P2,(i,b)=>{const a=unrank(i,4);return rank(b.ep.slice(8).map(x=>a[x-8]))})};
+  const s0=slice(HOME.slice(0,12)),far=(A,na,B,nb,b0,ms)=>{const D=new Int8Array(na*nb).fill(-1);let L=[b0];D[b0]=0;for(let d=1;L.length;d++){const N=[];for(const k of L){const a=k/nb|0,b=k%nb;for(const m of ms){const j=A[a*18+m]*nb+B[b*18+m];if(D[j]<0){D[j]=d;N.push(j)}}}L=N}return D};
+  return QT={move,F,s0,A,P2,rank,ori,slice,d1:far(move.twist,2187,move.slice,495,s0,A),d2:far(move.flip,2048,move.slice,495,s0,A),d3:far(move.cp,40320,move.sp,24,0,P2),d4:far(move.ep,40320,move.sp,24,0,P2)}}
+// Stops at `enough` turns, or with the best found once `ms` milliseconds have passed
+function quick(loc,ms=1200,enough=20){if(isSolved3(loc))return[];const T=quickTables(),{move:M,A,P2,d1,d2,d3,d4}=T,end=Date.now()+ms,c=pieces3(loc);let best=null,n=0,stop=false,deep=false;const path=[];
+  const skip=(f,l)=>f===l||f+3===l; // no side twice running; opposite sides in one order only
+  const two=(cp,ep,sp,left,last)=>{if(!left)return!cp&&!ep&&!sp;if(Math.max(d3[cp*24+sp],d4[ep*24+sp])>left)return false;
+    for(const m of P2){const f=m/3|0;if(skip(f,last))continue;path.push(m);if(two(M.cp[cp*18+m],M.ep[ep*18+m],M.sp[sp*18+m],left-1,f))return true;path.pop()}return false};
+  const one=(t,f,s,left,last)=>{if(stop||(++n%2048===0&&best&&Date.now()>end)){stop=true;return}
+    if(Math.max(d1[t*495+s],d2[f*495+s])>left)return;
+    if(!left){if(path.length&&P2.includes(path[path.length-1]))return; // the same route is met with a shorter first phase
+      let C=c.cp,E=c.ep;for(const m of path){const b=T.F[m],u=C,v=E;C=b.cp.map(x=>u[x]);E=b.ep.map(x=>v[x])}
+      const cp=T.rank(C),ep=T.rank(E.slice(0,8)),sp=T.rank(E.slice(8).map(x=>x-8)),k=path.length;
+      for(let l=Math.max(d3[cp*24+sp],d4[ep*24+sp]);l<=Math.min(best?10:18,best?best.length-k-1:18);l++)if(two(cp,ep,sp,l,-9)){const s=tidy(path.slice());path.length=k;if(!best||s.length<best.length)best=s;if(best.length<=enough&&deep)stop=true;break}return}
+    for(const m of A){const g=m/3|0;if(skip(g,last))continue;path.push(m);one(M.twist[t*18+m],M.flip[f*18+m],M.slice[s*18+m],left-1,g);path.pop();if(stop)return}};
+  const t=T.ori(c.co,3),f=T.ori(c.eo,2),s=T.slice(c.ep);
+  // Every route of up to 8 turns is tried before `enough` counts, so a nearly solved cube gets its shortest solution
+  for(let d=Math.max(d1[t*495+s],d2[f*495+s]);!stop&&(!best||d<best.length&&(d<9||best.length>enough));d++){deep=d>8;one(t,f,s,d,-9)}
+  return best}
+const WAYS=[['quick',loc=>{const ms=quick(loc);return ms.length?[{name:'Quick solve','why':'These turns are worked out by computer, so the cube looks mixed up until the last few.',ms}]:[]}],['layers',layers],['cfop',cfop]];
+const solve3=loc=>Object.fromEntries(WAYS.map(([k,f])=>[k,f(loc)]));
 </script>
 <script>
 // ---------- Drawing the cube ----------
@@ -211,7 +384,121 @@ function drawArrow(c,P,m,size,time=0){const f=m%3,dir=m<3?1:-1,n=N6[f],[u,w]=FAX
   c.beginPath();L.forEach((p,i)=>i?c.lineTo(p[0],p[1]):c.moveTo(p[0],p[1]));c.closePath();c.lineWidth=size*.09;c.strokeStyle='#111';c.stroke();c.fillStyle='#fff';c.fill();c.restore()}
 function fitPose(p,pts){const cl=Reader.prototype.climb,err=q=>{const P=projector(q);let t=0;for(let i=0;i<7;i++){const a=P(VERT[i]);t+=(a[0]-pts[i][0])**2+(a[1]-pts[i][1])**2}return t};
   let b=p.slice();b[0]=pts.slice(0,7).reduce((a,x)=>a+x[0],0)/7;b[1]=pts.slice(0,7).reduce((a,x)=>a+x[1],0)/7;for(let i=0;i<40;i++)[b]=cl(b,err,7,1/(1+i%5));return b}
-
+// A still picture on its own canvas, sized to the space it has
+function still(cv,bg,draw){const r=cv.getBoundingClientRect(),d=Math.min(2,devicePixelRatio||1);if(!r.width)return;cv.width=r.width*d;cv.height=r.height*d;const c=cv.getContext('2d');c.scale(d,d);
+  c.fillStyle=bg;c.fillRect(0,0,r.width,r.height);draw(c,projector([r.width/2,r.height*.49,Math.min(r.width*.3,r.height*.27),.6,.55,0,.14]))}
+// ---------- Drawing the 3x3x3 ----------
+// By side: top yellow, right orange, front green, bottom white, left red, back blue. Not the reader's HEX.
+const INK=['#ffd420','#ff7d1c','#17a34f','#f6f6f2','#d9202e','#1f5fe0'],BLANK='#5b6070';
+// col: 54 colours, -1 for a grey sticker. o.move turns by o.t (0 to 1).
+function draw3(c,P,col,o={}){const m=o.move??0,f=m/3|0,n=N6[f],an=o.move==null?0:[Math.PI/2,Math.PI,-Math.PI/2][m%3]*(o.t||0),[u,w]=FAX[f];
+  const slabs=[[-1,1/3,0],[1/3,1,an]];if(P(n)[2]<P(mul(n,-1))[2])slabs.reverse();
+  for(const[lo,hi,a]of slabs){const X=v=>rotAbout(v,f,a);
+    const poly=(pts,nrm,fill)=>{const q=pts.map(X),mid=mul(q.reduce((x,y)=>add(x,y)),1/q.length);if(P(add(mid,mul(X(nrm),.01)))[2]<=P(mid)[2]+.0012)return;
+      c.beginPath();q.map(P).forEach((p,i)=>i?c.lineTo(p[0],p[1]):c.moveTo(p[0],p[1]));c.closePath();c.fillStyle=c.strokeStyle=fill;c.lineWidth=1;c.lineJoin='round';c.fill();c.stroke()};
+    const at=(h,x,y)=>add(mul(n,h),add(mul(u,x),mul(w,y))),K='#15161b';
+    poly([at(hi,-1,-1),at(hi,1,-1),at(hi,1,1),at(hi,-1,1)],n,K);poly([at(lo,-1,-1),at(lo,1,-1),at(lo,1,1),at(lo,-1,1)],mul(n,-1),K);
+    for(const s of[1,-1]){poly([at(lo,s,-1),at(hi,s,-1),at(hi,s,1),at(lo,s,1)],mul(u,s),K);poly([at(lo,-1,s),at(hi,-1,s),at(hi,1,s),at(lo,1,s)],mul(w,s),K)}
+    SPOT.forEach((p,i)=>{if((dot(p,n)>1)!==(hi===1))return;const g=sideOf(i),[r,d]=NET[g],q=mul(p,1/3),k=.285,e=.2;
+      poly([[k,e],[e,k],[-e,k],[-k,e],[-k,-e],[-e,-k],[e,-k],[k,-e]].map(([x,y])=>add(q,add(mul(r,x),mul(d,y)))),N6[g],col[i]<0?BLANK:INK[col[i]])})}}
+// An arrow along the turning layer, across the two sides of it that can be seen. This also works for layers
+// whose own side is hidden: bottom, left and back.
+function arrow3(c,P,m,size,time=0){const f=m/3|0,dir=m%3===2?-1:1,n=N6[f],a=[0,1,2].find(x=>x%3!==f%3&&cwId(x,f,dir)<3),b=cwId(a,f,dir),h=mul(n,2/3),s=(time%1600)/1600*.3;
+  const A=N6[a],B=N6[b],at=(x,y,z=0)=>add(add(h,mul(n,z)),add(mul(A,x),mul(B,y)));
+  const w=.13,o=1.03,tip=-.72+(.3-s),neck=tip+.42,L=[at(o,-.85+s,w),at(o,o,w),at(neck,o,w),at(neck,o,w*2.3),at(tip,o),at(neck,o,-w*2.3),at(neck,o,-w),at(o,o,-w),at(o,-.85+s,-w)].map(P);
+  c.save();c.lineJoin='round';c.beginPath();L.forEach((p,i)=>i?c.lineTo(p[0],p[1]):c.moveTo(p[0],p[1]));c.closePath();c.lineWidth=size*.07;c.strokeStyle='#111';c.stroke();c.fillStyle='#fff';c.fill();c.restore()}
+</script>
+<script>
+// ---------- 3x3x3 screens: ways, colours, camera scan and steps ----------
+const Cube3=(()=>{
+const $=i=>document.getElementById(i),SIDES=['top','right side','front','bottom','left side','back'],NAMES=['yellow','orange','green','white','red','blue'],calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const HOLD='Hold the cube with the yellow centre on top and the green centre facing you.';
+const mixed=n=>{let l=HOME;for(let i=0,f=-1;i<n;i++){let g;do g=Math.random()*6|0;while(g===f);f=g;l=turn3(l,g*3+(Math.random()*3|0))}return l};
+const blank=()=>HOME.map(i=>i%9===4?sideOf(i):-1);
+let screen='',col=blank(),ink=3,way=null,found=null,loc=null,steps=[],i=0,anim=null,job=0,wk=null,stream=null,shots=[],W=1,H=1;
+const cv=$('cv3'),c=cv.getContext('2d'),vid=document.createElement('video'),eye=document.createElement('canvas').getContext('2d',{willReadFrequently:true});vid.muted=true;vid.playsInline=true;
+function go(s){if(stream&&s!=='scan'){stream.getTracks().forEach(t=>t.stop());stream=null}screen=s;for(const x of['ways','enter'])$(x).hidden=s!==x;$('run').hidden=s!=='walk'&&s!=='scan';
+  for(const x of['next3','back3','other3'])$(x).hidden=s!=='walk';for(const x of['snap','redo','scanStop'])$(x).hidden=s!=='scan';$('hint3').hidden=true;if(s==='ways')ways();if(s==='enter')paint()}
+// ----- Ways -----
+// Pictures: each way part way through, with the pieces it has not reached yet in grey
+const sample=coloursOf(run3(HOME,alg("R U2 F' L D2 B R2 U' F")));
+const done=keep=>HOME.map(x=>keep(x)?sideOf(x):-1),low=x=>dot(SPOT[x],[0,1,0])<1;
+const PIC={quick:coloursOf(run3(HOME,alg("R U"))),layers:done(x=>low(x)||x===4),cfop:done(x=>x%9===4||[28,30,32,34,25,16,43,52,29,26,15,23,12].includes(x))};
+const total=k=>found[k].reduce((a,s)=>a+s.ms.length,0);
+function ways(){$('waysText').textContent=found?'Your cube is ready. Pick a way to see every turn.':'Pick a way, then show the app your colours.';$('recolour').hidden=!found;
+  for(const k in PIC){const b=$('w-'+k);still(b.querySelector('canvas'),k==='layers'?'#c9a3dc':'#bfdedd',(x,P)=>draw3(x,P,PIC[k]));b.querySelector('i').textContent=found?`Your cube: ${total(k)} turns`:''}}
+for(const k in PIC)$('w-'+k).onclick=()=>{way=k;if(found)walk();else{ask();go('enter')}};
+$('recolour').onclick=()=>{ask();go('enter')};
+// ----- Colours -----
+const ask=(t='Enter your colours',p=HOLD+' Pick a colour, then tap the stickers that match. The centres are done.')=>{$('enterTitle').textContent=t;$('enterText').textContent=p};
+const net=[],AT=[[1,5],[5,9],[5,5],[9,5],[5,1],[5,13]];
+HOME.forEach(x=>{const f=sideOf(x),r=x%9/3|0,k=x%3,b=document.createElement('button');b.style.gridArea=`${AT[f][0]+r}/${AT[f][1]+k}`;b.disabled=x%9===4;b.onclick=()=>{col[x]=col[x]===ink?-1:ink;changed();paint()};net[x]=b;$('net').append(b)});
+const inks=NAMES.map((n,k)=>{const b=document.createElement('button');b.style.background=INK[k];b.onclick=()=>{ink=k;paint()};$('inks').append(b);return b});
+function changed(){found=loc=null;job++;busy(false)}
+function paint(bad=[]){net.forEach((b,x)=>{b.style.background=col[x]<0?'':INK[col[x]];b.classList.toggle('bad',bad.includes(x));b.setAttribute('aria-label',`${SIDES[sideOf(x)]}, row ${(x%9/3|0)+1}, column ${x%3+1}: ${NAMES[col[x]]||'blank'}`)});
+  inks.forEach((b,k)=>{const n=9-col.filter(x=>x===k).length;b.textContent=n;b.setAttribute('aria-pressed',k===ink);b.setAttribute('aria-label',`${NAMES[k]}, ${n<0?-n+' too many':n+' left'}`)})}
+const busy=b=>{$('solve3').disabled=b;$('solve3').textContent=b?'Working it out…':'Solve it'};
+const WRONG={blank:()=>['Some stickers are still blank','Paint every sticker, then solve it.'],count:r=>[`There are ${r.n} ${NAMES[r.colour]} stickers`,'Each colour should appear nine times. Find the extra one and change it.'],
+  piece:()=>["One piece can't be right",'The outlined stickers belong to one piece, but no piece has those colours, or it appears twice. Check them, and any piece that looks the same.'],
+  corner:()=>["This cube can't be solved yet",'Check the colours on each corner. If they all match, a corner has been twisted in place: twist any one corner by hand and enter it again.'],
+  edge:()=>["This cube can't be solved yet",'Check the colours on each edge. If they all match, an edge has been flipped: it needs to be taken out and turned over.'],
+  swap:()=>["This cube can't be solved yet",'Check for two pieces entered in each other\'s places. If everything matches, the cube was put back together wrongly.']};
+$('solve3').onclick=()=>{const r=readColours(col);if(r.err){ask(...WRONG[r.err](r));paint(r.at||(r.err==='blank'?HOME.filter(x=>col[x]<0):[]));$('enter').scrollTop=0;return}
+  paint();if(isSolved3(r.loc)){ask('This cube is already solved','Scramble it, then enter the new colours.');return}
+  loc=r.loc;busy(true);const mine=++job;
+  // Solving runs in a worker, because the quick solve searches for a second or two
+  if(!wk){wk=new Worker(URL.createObjectURL(new Blob([$('core').textContent+$('core3').textContent+';onmessage=({data:q})=>postMessage({job:q.job,ways:solve3(q.loc)})'],{type:'text/javascript'})));
+    wk.onmessage=({data:q})=>{if(q.job!==job)return;busy(false);found=q.ways;if(screen==='enter')walk()};
+    wk.onerror=()=>{busy(false);wk=null;ask('Something went wrong','Try solving it again.')}}
+  wk.postMessage({job:mine,loc})};
+$('mix').onclick=()=>{changed();col=coloursOf(mixed(25));ask('Here is a mixed-up example','Choose Solve it to see how it is done, or clear it and enter your own.');paint()};
+$('clear').onclick=()=>{changed();col=blank();ask();paint()};
+$('enterBack').onclick=()=>go('ways');
+// ----- Steps -----
+function walk(){let l=loc;steps=[];found[way].forEach((s,k)=>s.ms.forEach((m,j)=>{steps.push({m,s,k,j,col:coloursOf(l)});l=turn3(l,m)}));steps.push({col:coloursOf(l)});i=0;anim=null;go('walk');tell()}
+function tell(){const q=steps[i],n=steps.length-1,T=$('title3'),X=$('text3');$('bar3').firstElementChild.style.width=100*i/n+'%';$('back3').disabled=!i;$('next3').hidden=!q.s;
+  if(!q.s){T.textContent='Solved!';X.textContent=`That took ${n} turns. If your cube doesn't match, go back to check a turn, or enter its colours again.`;$('hint3').hidden=true;return}
+  const f=q.m/3|0,t=q.m%3;T.textContent=t===1?`Turn the ${SIDES[f]} half way round`:`Turn the ${SIDES[f]} ${t?'anticlockwise':'clockwise'}`;
+  X.textContent=`${t===1?'Half a turn':'A quarter turn, as if looking straight at that side'}. It has the ${NAMES[f]} centre. Turn ${i+1} of ${n}.${q.j?'':' '+q.s.why}`;
+  $('hint3').hidden=false;$('hint3').textContent=i&&found[way].length>1?`Stage ${q.k+1} of ${found[way].length}: ${q.s.name}`:HOLD}
+$('next3').onclick=()=>{if(!steps[i].s)return;if(anim||calm){anim=null;i++;tell()}else anim={t:0}};
+$('back3').onclick=()=>{if(anim)anim=null;else if(i)i--;tell()};
+$('other3').onclick=()=>go('ways');
+// ----- Camera scan: one side at a time, then checked by eye -----
+const ORDER=[[2,0],[1,0],[5,0],[4,0],[0,5],[3,2]]; // side, and the side to keep uppermost
+const box=(w,h)=>{const s=Math.min(w,h)*.72;return[(w-s)/2,(h-s)/2+8,s/3]};
+function scanText(){const[f,u]=ORDER[shots.length];$('title3').textContent=`Show the side with the ${NAMES[f]} centre`;$('text3').textContent=`Keep the ${NAMES[u]} centre facing up. Fill the grid with the side, then capture it. Side ${shots.length+1} of 6.`;$('bar3').firstElementChild.style.width=shots.length/6*100+'%';$('redo').disabled=!shots.length}
+$('scan').onclick=async()=>{const b=$('scan');b.disabled=true;try{const s=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:960}},audio:false});
+    if(screen!=='enter'){s.getTracks().forEach(t=>t.stop());return}
+    stream=s;vid.srcObject=s;await vid.play();shots=[];go('scan');scanText()}
+  catch{stream?.getTracks().forEach(t=>t.stop());stream=null;ask("The camera isn't available here","Allow the camera if you were asked, or enter the colours by hand. If you're in the Claude app, open this page in Safari or Chrome instead.")}
+  finally{b.disabled=false}};
+function film(x,w,h){const k=Math.max(w/vid.videoWidth,h/vid.videoHeight);x.drawImage(vid,(w-vid.videoWidth*k)/2,(h-vid.videoHeight*k)/2,vid.videoWidth*k,vid.videoHeight*k)}
+// Middle value of each channel over the centre of each sticker, so glare and logos count for less
+function sample9(){const w=eye.canvas.width=Math.round(W/2),h=eye.canvas.height=Math.round(H/2);film(eye,w,h);const[x,y,s]=box(W,H).map(v=>v/2);
+  return[0,1,2,3,4,5,6,7,8].map(k=>{const n=Math.max(2,s*.4|0),d=eye.getImageData(x+s*(k%3+.3),y+s*((k/3|0)+.3),n,n).data,ch=[[],[],[]];for(let j=0;j<d.length;j++)if(j%4<3)ch[j%4].push(d[j]);return ch.map(a=>a.sort((p,q)=>p-q)[a.length>>1])})}
+// Compares each sticker with the six centres in the same light, giving every colour exactly nine.
+// Brightness counts for little, or shaded orange passes for red in warm light.
+function sort54(rgb){const L=rgb.map(v=>lab(...v)),q=[],out=blank(),left=[8,8,8,8,8,8];L.forEach((p,x)=>{if(x%9!==4)for(let f=0;f<6;f++){const r=L[f*9+4];q.push([(p[0]-r[0])**2*.05+(p[1]-r[1])**2+(p[2]-r[2])**2,x,f])}});
+  q.sort((a,b)=>a[0]-b[0]);for(const[,x,f]of q)if(out[x]<0&&left[f]){out[x]=f;left[f]--}return out}
+$('snap').onclick=()=>{if(vid.readyState<2)return;shots.push(sample9());navigator.vibrate?.(30);if(shots.length<6)return scanText();
+  const rgb=[];shots.forEach((s,k)=>s.forEach((v,j)=>rgb[ORDER[k][0]*9+j]=v));changed();col=sort54(rgb);ask('Check the colours',HOLD+' Fix any sticker that looks wrong: pick its colour, then tap it.');go('enter')};
+$('redo').onclick=()=>{shots.pop();scanText()};
+$('scanStop').onclick=()=>go('enter');
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&screen==='scan')go('enter')});
+// ----- Drawing -----
+function size(){const r=$('stage3').getBoundingClientRect(),d=Math.min(2,devicePixelRatio||1);W=Math.max(1,r.width);H=Math.max(1,r.height);cv.width=W*d;cv.height=H*d;c.setTransform(d,0,0,d,0,0)}
+new ResizeObserver(size).observe($('stage3'));new ResizeObserver(()=>{if(screen==='ways')ways()}).observe($('ways'));
+const ease=t=>t<.5?2*t*t:1-2*(1-t)**2;
+return{sample,show(on){go(on?'ways':'')},
+  frame(now,dt){if(screen==='walk'){const s=Math.min(W*.29,H*.245),P=projector([W/2,H*.53,s,.6,.55,0,.14]);c.fillStyle='#bfdedd';c.fillRect(0,0,W,H);c.fillStyle='#c9a3dc';c.beginPath();c.moveTo(0,H*.66);c.lineTo(W,H*.52);c.lineTo(W,H);c.lineTo(0,H);c.fill();
+      if(anim){anim.t+=dt/(steps[i].m%3===1?650:450);if(anim.t>=1){anim=null;i++;tell()}}
+      const q=steps[i];draw3(c,P,q.col,anim?{move:q.m,t:ease(anim.t)}:{});if(!anim&&q.s)arrow3(c,P,q.m,s,calm?0:now)}
+    else if(screen==='scan'){c.fillStyle='#101426';c.fillRect(0,0,W,H);if(vid.videoWidth)film(c,W,H);const[x,y,s]=box(W,H);
+      for(const[w,k]of[[6,'#101426'],[2.5,'#fff']]){c.lineWidth=w;c.strokeStyle=k;c.beginPath();for(let j=0;j<4;j++){c.moveTo(x+j*s,y);c.lineTo(x+j*s,y+3*s);c.moveTo(x,y+j*s);c.lineTo(x+3*s,y+j*s)}c.stroke()}
+      const f=ORDER[Math.min(5,shots.length)];for(const[k,px,py]of[[f[0],x+1.5*s,y+1.5*s],[f[1],x+1.5*s,y-14]]){c.beginPath();c.arc(px,py,9,0,7);c.fillStyle=INK[k];c.fill();c.lineWidth=3;c.strokeStyle='#101426';c.stroke()}}
+    return!!screen}}
+})();
 </script>
 <script>
 {
@@ -270,7 +557,7 @@ function outline(p,dots){const P=projector(p),v=pts||VERT.map(P);const E=[];VERT
 const demo={id:0,t:0,sol:[]};const newDemo=()=>{let i=Math.random()*model.T.length|0;while(model.D[i]<4||model.D[i]>7)i=Math.random()*model.T.length|0;demo.id=i};newDemo();
 const ease=t=>t<.5?2*t*t:1-2*(1-t)**2;
 let prev=performance.now(),sent=0;
-function frame(now){requestAnimationFrame(frame);const dt=Math.min(60,now-prev);prev=now;
+function frame(now){requestAnimationFrame(frame);const dt=Math.min(60,now-prev);prev=now;if(Cube3.frame(now,dt)||$('gear').hidden)return;
   if(mode==='demo'||mode==='walk'){c.fillStyle='#bfdedd';c.fillRect(0,0,W,H);const p=guide();p[2]=Math.min(W,H)*.29;const P=projector(p);
     // table edge: one flat lilac field under the cube
     c.fillStyle='#c9a3dc';c.beginPath();c.moveTo(0,H*.66);c.lineTo(W,H*.52);c.lineTo(W,H);c.lineTo(0,H);c.fill();
@@ -311,5 +598,14 @@ cv.onpointerdown=e=>{if(mode!=='photo'||state||!pose||busy)return;const[x,y]=xy(
 cv.onpointermove=e=>{if(drag<0||!pts)return;const[x,y]=xy(e);pts[drag]=[x,y,0]};
 cv.onpointerup=cv.onpointercancel=()=>{if(drag<0)return;drag=-1;if(pts)pose=fitPose(pose,pts)};
 show(['cam','photoL']);
+// ---------- Menu ----------
+// The address says which cube is open, so the browser's back button returns to the menu
+let menuId=0;for(const m of[1,0,2,0,1])menuId=model.move(menuId,m);
+const menuModel=model; // the learned gear direction can replace the model, and its numbering with it
+function menuPics(){still($('picGear'),'#bfdedd',(x,P)=>drawCube(x,P,menuModel,{id:menuId,g:0}));still($('pic3'),'#c9a3dc',(x,P)=>draw3(x,P,Cube3.sample))}
+function route(){const at={'#gear':'gear','#3x3x3':'c3'}[location.hash]||'pick';$('stop').onclick();$('pick').hidden=at!=='pick';$('gear').hidden=at!=='gear';Cube3.show(at==='c3');if(at==='pick')menuPics()}
+const goTo=h=>{location.hash=h};
+$('goGear').onclick=()=>goTo('#gear');$('go3').onclick=()=>goTo('#3x3x3');for(const i of['gearHome','waysHome'])$(i).onclick=()=>goTo('');
+addEventListener('hashchange',route);new ResizeObserver(()=>{if(!$('pick').hidden)menuPics()}).observe($('pick'));route();
 }
 </script></body></html>
